@@ -8,6 +8,7 @@ import { itCopy } from "../../copy/it";
 import { SitePageProvider } from "../../layout/page-context";
 import { SiteRoutes } from "../../routes";
 import { HomePage } from "./HomePage";
+import { HowItWorksSection } from "./sections/HowItWorksSection";
 
 const renderHome = () =>
   render(
@@ -185,6 +186,14 @@ describe("no promise a client could throw back", () => {
     expect(brCopy.home.meta.description).not.toContain("duas semanas");
   });
 
+  // 28/11: the stages of the construction are described as stages, with no length. The card "Nem tudo
+  // cabe em duas semanas" is gone from the Brazilian page, and no other line says two weeks either.
+  it("does not say 'duas semanas' anywhere on the Brazilian home, in the copy or on the page", () => {
+    const { container } = renderHome();
+    expect(container.textContent).not.toMatch(/duas semanas/i);
+    expect(JSON.stringify(brCopy.home)).not.toMatch(/duas semanas/i);
+  });
+
   it("never says a routine is working in two weeks", () => {
     expect(JSON.stringify(brCopy.home)).not.toMatch(/funcionando em duas semanas|fim da segunda semana|Semana 2/);
   });
@@ -211,7 +220,7 @@ describe("how it works", () => {
     expect(diagnosis).toHaveTextContent("30 minutos, por vídeo");
     expect(diagnosis).toHaveTextContent("Grátis");
     expect(analysis).toHaveTextContent("Escopo e preço fechados antes de começar");
-    expect(build).toHaveTextContent("Em etapas de até duas semanas");
+    expect(build).toHaveTextContent("Em etapas");
     expect(analysis).not.toHaveTextContent("Grátis");
     expect(build).not.toHaveTextContent("Grátis");
   });
@@ -226,14 +235,38 @@ describe("how it works", () => {
     expect(steps()[2]).toHaveTextContent("No fim de cada etapa: o que foi combinado por escrito, funcionando na sua empresa.");
   });
 
-  // 17/11: the fear is a client saying "you promised two weeks". The page says what happens when
-  // the job is bigger, in plain words, right after the steps.
-  it("says what happens when the job does not fit one stage", () => {
+  // 28/11: the fear is a client saying "you promised two weeks". The construction step itself says the
+  // project comes in stages, each with its delivery, deadline and price in writing, and that the client
+  // decides at each one whether it goes on: so no separate card for the bigger job.
+  it("says in the construction step that the project comes in stages the client decides one by one", () => {
     renderHome();
-    const larger = within(section()).getByRole("heading", { level: 3, name: "Nem tudo cabe em duas semanas" }).closest("div")!;
-    expect(section().querySelector("ol")!.compareDocumentPosition(larger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(section()).toHaveTextContent("Quando o trabalho é maior");
-    expect(larger).toHaveTextContent("A análise dos processos mostra isso antes de você contratar a construção. O trabalho maior vem dividido em etapas, cada uma com entrega, prazo e preço por escrito, e você decide a cada uma se segue.");
+    expect(steps()[2]).toHaveTextContent(
+      "O projeto vem dividido em etapas, cada uma com entrega, prazo e preço por escrito, e você decide a cada uma se segue.",
+    );
+    expect(section()).not.toHaveTextContent("Quando o trabalho é maior");
+    expect(section()).not.toHaveTextContent("Nem tudo cabe");
+    expect(within(section()).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Diagnóstico",
+      "Análise dos processos",
+      "Construção",
+      "Acompanhamento mensal",
+    ]);
+  });
+
+  // The note is optional in the type, not deleted: a copy that sets it still gets its card, right after the steps.
+  it("still renders the bigger-job card for a copy that sets it", () => {
+    if (brCopy.home.layout !== "consulting") throw new Error("the Brazilian home is the consulting layout");
+    const larger = { when: "Quando é maior", title: "Um trabalho maior", body: "Vem dividido em etapas." };
+    render(
+      <MemoryRouter initialEntries={["/"]} future={routerFuture}>
+        <SitePageProvider market="br" page="home">
+          <HowItWorksSection copy={{ ...brCopy.home.howItWorks, larger }} />
+        </SitePageProvider>
+      </MemoryRouter>,
+    );
+    const card = screen.getByRole("heading", { level: 3, name: "Um trabalho maior" });
+    expect(card.closest("section")!.querySelector("ol")!.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.closest("div")).toHaveTextContent("Vem dividido em etapas.");
   });
 
   it("uses 'passo' for the three steps and 'etapa' only for the slices of the construction", () => {
@@ -250,14 +283,12 @@ describe("how it works", () => {
     expect(JSON.stringify(brCopy.home)).not.toMatch(/mensalidade|vira outra etapa|acessos, documentos|chega a tempo|treinad|hospedagem/i);
   });
 
-  it("offers the monthly follow-up after the steps and the bigger-job card", () => {
+  it("offers the monthly follow-up right after the steps", () => {
     renderHome();
     const followUp = within(section()).getByRole("heading", { level: 3, name: "Acompanhamento mensal" }).closest("div")!;
     expect(section().querySelector("ol")!.compareDocumentPosition(followUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(section()).toHaveTextContent("Depois da entrega");
     expect(followUp).toHaveTextContent("Acompanhamos o que ficou funcionando, ajustamos o que for preciso e, quando você quiser, partimos para o próximo serviço.");
-    const larger = within(section()).getByRole("heading", { level: 3, name: "Nem tudo cabe em duas semanas" });
-    expect(larger.compareDocumentPosition(followUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // Whether a price appears on the site is Andre's call, not decided: no number until he says so.
@@ -460,7 +491,7 @@ describe("who it is for, and who it is not for", () => {
   it("says who it is for with the form's four signs, one line each", () => {
     renderHome();
     expect(list("Para quem é").map((li) => li.textContent)).toEqual([
-      "Repete toda semana, ou todo dia: quanto mais casos, mais pesa.",
+      "Repete toda semana, ou todo dia: quanto mais vezes, mais pesa.",
       "Ocupa várias pessoas: horas de mais de uma pessoa, ou de alguém caro.",
       "Erro custa dinheiro: retrabalho, atraso, multa, cliente perdido.",
       "Vive no improviso: papel, WhatsApp, e-mail, planilha, ou digitado duas vezes.",
@@ -522,14 +553,26 @@ describe("what the Brazilian home must not say yet", () => {
 describe("home hero illustration", () => {
   const brHero = () => screen.getByRole("heading", { level: 1 }).closest("section")!;
 
-  it("is hidden from assistive technology, so its example text is not announced", () => {
+  // The drawing is decoration; the words in it are real text. What a screen reader gets is the map as a
+  // named group with each flow as a list of its steps, and none of the arrows, triangles or ladders.
+  it("is a named group whose steps a screen reader can read, with the drawing hidden from it", () => {
     renderHome();
     const hero = brHero();
-    const illustration = hero.querySelector("[data-hero-illustration]");
+    const illustration = hero.querySelector("[data-hero-illustration]") as HTMLElement;
     expect(illustration).not.toBeNull();
-    expect(illustration).toHaveAttribute("aria-hidden", "true");
-    const el = within(hero).getByText("Pedido de cliente, do e-mail ao faturamento");
-    expect(el.closest('[aria-hidden="true"]')).toBe(illustration);
+    expect(illustration).not.toHaveAttribute("aria-hidden");
+    expect(within(hero).getByRole("group", { name: "Pedido de cliente, do e-mail ao faturamento" })).toBe(illustration);
+    const [today, redesigned] = within(illustration).getAllByRole("list");
+    expect(within(today).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(redesigned).getAllByRole("listitem")).toHaveLength(4);
+    expect(today).toHaveTextContent("Conferido à mão com a planilha");
+    expect(today).toHaveTextContent("trava aqui");
+    expect(today).toHaveTextContent("retrabalho");
+    expect(redesigned).toHaveTextContent("Pessoa aprova");
+    // Every drawn shape is hidden from assistive technology.
+    for (const svg of illustration.querySelectorAll("svg")) expect(svg.closest('[aria-hidden="true"]') ?? svg).toHaveAttribute("aria-hidden", "true");
+    // The ladders are drawing only: their labels are not announced.
+    for (const label of within(illustration).getAllByText(/^(espera|trabalho)$/)) expect(label.closest('[aria-hidden="true"]')).not.toBeNull();
     // The only heading in the hero is the h1: the card's title is not a heading.
     expect(within(hero).getAllByRole("heading").map((h) => h.tagName)).toEqual(["H1"]);
   });
@@ -550,12 +593,38 @@ describe("home hero illustration", () => {
       expect(within(map).getByText(s.text)).toBeInTheDocument();
       expect(within(map).getByText(s.tool)).toBeInTheDocument();
     }
-    // Where it stalls is marked, and the redesigned flow names tools beyond a chatbot.
-    expect(within(map).getByText("trava aqui")).toBeInTheDocument();
-    expect(within(map).getByText("retrabalho")).toBeInTheDocument();
+    // The redesigned flow names tools beyond a chatbot.
     for (const tool of ["IA lê o pedido", "Integração", "Pessoa aprova", "Painel"]) {
       expect(within(map).getByText(tool)).toBeInTheDocument();
     }
+  });
+
+  // The vocabulary of a value stream map: where it stalls is a kaizen burst on that step, the rework
+  // is a loop back to the step it returns to, work waits in inventory triangles, and under each flow
+  // runs the timeline ladder, labelled with two words.
+  it("draws it as a value stream map: kaizen burst, rework loop, queues and the ladders", () => {
+    renderHome();
+    const map = brHero().querySelector("[data-process-map]") as HTMLElement;
+    const [today, redesigned] = within(map).getAllByRole("list");
+    // The step that stalls carries the burst, and only it.
+    expect(within(map).getAllByText("trava aqui")).toHaveLength(1);
+    const stalled = within(map).getByText("trava aqui").closest("li")!;
+    expect(stalled).toHaveTextContent("Conferido à mão com a planilha");
+    expect(stalled.querySelector("polygon")).not.toBeNull();
+    // The rework sits on the step that sends work back, and the loop runs from it back to step 2.
+    expect(within(map).getAllByText("retrabalho")).toHaveLength(1);
+    const reworking = within(map).getByText("retrabalho").closest("li")!;
+    expect(reworking).toHaveTextContent("Volta para o cliente com erro");
+    const items = within(today).getAllByRole("listitem");
+    const loops = items.map((li) => li.querySelectorAll(".vsm-fade.border-l-2").length);
+    expect(loops).toEqual([0, 1, 1, 1, 0]);
+    expect(items[1].querySelector("svg path[d^='M0 1']")).not.toBeNull(); // the arrowhead, into step 2
+    // Hoje has its queues, Depois at most one.
+    expect(within(today).getAllByText("fila").length).toBeGreaterThanOrEqual(2);
+    expect(within(redesigned).queryAllByText("fila").length).toBeLessThanOrEqual(1);
+    // Two flows, two ladders, each labelled with the same two words and no number.
+    expect(within(map).getAllByText("espera")).toHaveLength(2);
+    expect(within(map).getAllByText("trabalho")).toHaveLength(2);
   });
 
   it("promises nothing: no money, no hours, no percentage and no client in the map", () => {

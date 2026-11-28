@@ -72,7 +72,48 @@ describe("the form page: the content", () => {
     const numbers = screen.getByRole("heading", { level: 2, name: "Quatro números, mesmo que de cabeça" }).closest("section")!;
     expect(within(numbers).getAllByRole("listitem")).toHaveLength(4);
     expect(numbers).toHaveTextContent("Quanto custou o último erro.");
-    expect(numbers).toHaveTextContent("No dia, deixe aberto na tela o último caso real desse processo");
+    expect(numbers).toHaveTextContent("No dia, deixe aberto na tela o último exemplo real desse processo");
+  });
+
+  // 28/11: the process's occurrence is a "vez", not a "caso": the same four questions, in plain words.
+  it("asks the four numbers in plain words: how many times, how many people and minutes each time", () => {
+    renderPage();
+    const numbers = screen.getByRole("heading", { level: 2, name: "Quatro números, mesmo que de cabeça" }).closest("section")!;
+    expect(within(numbers).getAllByRole("listitem").map((li) => li.querySelector("p")!.textContent)).toEqual([
+      "Quantas vezes por mês, e no mês de pico.",
+      "Quantas pessoas mexem nele, e quantos minutos cada vez toma.",
+      "Quantos voltam ou dão retrabalho.",
+      "Quanto custou o último erro.",
+    ]);
+    expect(screen.getByText("Ou todo dia. Quanto mais vezes, mais pesa.")).toBeInTheDocument();
+    expect(document.querySelector("main")!.textContent).not.toMatch(/\bcasos?\b/i);
+  });
+
+  // The value stream map's data box under a process box: one list, four rows, each row a key cell, the
+  // question and (from a tablet up) the blank to fill. The key and the blank are drawing only.
+  it("draws the four numbers as a data box: a numbered row each, the keys hidden from assistive technology", () => {
+    renderPage();
+    const numbers = screen.getByRole("heading", { level: 2, name: "Quatro números, mesmo que de cabeça" }).closest("section")!;
+    const box = numbers.querySelector("ol")!;
+    const rows = within(box).getAllByRole("listitem");
+    expect(rows).toHaveLength(4);
+    rows.forEach((row, i) => {
+      const [key, , blank] = Array.from(row.children);
+      expect(key).toHaveTextContent(String(i + 1));
+      expect(key).toHaveAttribute("aria-hidden", "true");
+      expect(blank).toHaveAttribute("aria-hidden", "true");
+    });
+    // Phone: the row is key and question only; the blank shows from sm.
+    expect(rows[0].className).toContain("grid-cols-[56px_minmax(0,1fr)]");
+    expect(rows[0].children[2].className).toContain("hidden");
+    expect(rows[0].children[2].className).toContain("sm:flex");
+  });
+
+  it("labels the form's fields as times and minutes each time, keeping the saved keys", () => {
+    renderPage();
+    expect(screen.getAllByLabelText("Vezes por mês")).toHaveLength(2);
+    expect(screen.getAllByLabelText("Pessoas e minutos por vez")).toHaveLength(2);
+    expect(input("p1-casos")).toBeInTheDocument();
   });
 
   it("says what the visitor receives, and that it costs nothing", () => {
@@ -120,7 +161,7 @@ describe("the form page: the two cards", () => {
     renderPage();
     fireEvent.change(input("p1-nome"), { target: { value: "orçamento de obra" } });
     fireEvent.change(input("p1-casos"), { target: { value: "120" } });
-    const text = "Olá! Os processos para a nossa conversa:\n\nProcesso 1: orçamento de obra\nCasos por mês: 120";
+    const text = "Olá! Os processos para a nossa conversa:\n\nProcesso 1: orçamento de obra\nVezes por mês: 120";
     expect(send()).toHaveAttribute("href", `https://wa.me/553198121645?text=${encodeURIComponent(text)}`);
     expect(mail()).toHaveAttribute(
       "href",

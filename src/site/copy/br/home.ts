@@ -30,18 +30,20 @@ export const home: ConsultingHomeCopy = {
     secondaryCta: "Escolher os processos",
     secondaryHref: "/processos",
     // 28/11: the picture under the hero is the map we deliver after the free conversation, drawn as an
-    // example (no client, no money, no hours, no result); the WaHub chat lives on /wahub. The four tools
-    // in "Depois" are four kinds of the same range, so the picture does not read as a chatbot.
+    // example (no client, no money, no hours, no result) in the vocabulary of a value stream map: the
+    // process of today with its queues, the step that stalls and the rework loop, then the redesigned
+    // flow, and under each the timeline ladder with no number. The WaHub chat lives on /wahub. The four
+    // tools in "Depois" are four kinds of the same range, so the picture does not read as a chatbot.
     processMap: {
       label: "Mapa do processo · exemplo",
       title: "Pedido de cliente, do e-mail ao faturamento",
       before: {
         label: "Hoje",
         steps: [
-          { text: "Pedido chega por e-mail ou WhatsApp" },
-          { text: "Alguém digita no sistema" },
-          { text: "Conferido à mão com a planilha", mark: "trava aqui" },
-          { text: "Volta para o cliente com erro", mark: "retrabalho" },
+          { text: "Pedido chega por e-mail ou WhatsApp", queue: true },
+          { text: "Alguém digita no sistema", queue: true },
+          { text: "Conferido à mão com a planilha", stall: "trava aqui", queue: true },
+          { text: "Volta para o cliente com erro", rework: { label: "retrabalho", to: 1 } },
           { text: "Faturado" },
         ],
       },
@@ -49,11 +51,13 @@ export const home: ConsultingHomeCopy = {
         label: "Depois",
         steps: [
           { text: "O pedido é lido e organizado", tool: "IA lê o pedido", kind: "read" },
-          { text: "Entra no sistema sem digitar", tool: "Integração", kind: "integration" },
+          { text: "Entra no sistema sem digitar", tool: "Integração", kind: "integration", queue: true },
           { text: "Só o que foge da regra passa por gente", tool: "Pessoa aprova", kind: "person" },
           { text: "Faturado, com o andamento à vista", tool: "Painel", kind: "dashboard" },
         ],
       },
+      queue: "fila",
+      ladder: { wait: "espera", work: "trabalho" },
     },
   },
   examples: {
@@ -74,28 +78,23 @@ export const home: ConsultingHomeCopy = {
         when: "30 minutos, por vídeo",
         badge: "Grátis",
         title: "Diagnóstico",
-        body: "Você escolhe o processo que mais pesa e conta como ele funciona hoje, a partir do último caso real. Nós perguntamos quantos casos, quanto tempo leva e quanto custa um erro.",
+        body: "Você escolhe o processo que mais pesa e conta como ele funciona hoje, a partir da última vez que ele aconteceu. Nós perguntamos quantas vezes por mês ele acontece, quanto tempo leva e quanto custa um erro.",
         receives: "No mesmo dia, o mapa desse processo em uma página: onde trava, quanto custa por mês e até três pontos onde dá para cortar custo.",
       },
       {
         when: "Escopo e preço fechados antes de começar",
         title: "Análise dos processos",
-        body: "Conferimos o processo com quem faz o serviço e medimos a IA nos seus casos antigos, antes de você depender dela. Quando o processo pede, vamos até a empresa.",
+        body: "Conferimos o processo com quem faz o serviço e medimos a IA no que já aconteceu na sua empresa, como pedidos, documentos e conversas antigas, antes de você depender dela. Quando o processo pede, vamos até a empresa.",
         receives:
           "Por escrito: o processo de hoje conferido, o processo novo, os riscos, a conta do ganho e um parecer: implantar, testar, aprofundar ou não seguir. Com o prazo e o preço de cada etapa.",
       },
       {
-        when: "Em etapas de até duas semanas",
+        when: "Em etapas",
         title: "Construção",
-        body: "Construímos e colocamos para funcionar dentro da sua empresa, junto com a sua equipe. Se a análise mostrar um trabalho pequeno, uma etapa basta.",
+        body: "Construímos e colocamos para funcionar dentro da sua empresa, junto com a sua equipe. O projeto vem dividido em etapas, cada uma com entrega, prazo e preço por escrito, e você decide a cada uma se segue.",
         receives: "No fim de cada etapa: o que foi combinado por escrito, funcionando na sua empresa.",
       },
     ],
-    larger: {
-      when: "Quando o trabalho é maior",
-      title: "Nem tudo cabe em duas semanas",
-      body: "A análise dos processos mostra isso antes de você contratar a construção. O trabalho maior vem dividido em etapas, cada uma com entrega, prazo e preço por escrito, e você decide a cada uma se segue.",
-    },
     followUp: {
       when: "Depois da entrega",
       title: "Acompanhamento mensal",
@@ -152,7 +151,7 @@ export const home: ConsultingHomeCopy = {
     forTitle: "Para quem é",
     // The form's four signs, one line each (processos.ts has them in full).
     forItems: [
-      "Repete toda semana, ou todo dia: quanto mais casos, mais pesa.",
+      "Repete toda semana, ou todo dia: quanto mais vezes, mais pesa.",
       "Ocupa várias pessoas: horas de mais de uma pessoa, ou de alguém caro.",
       "Erro custa dinheiro: retrabalho, atraso, multa, cliente perdido.",
       "Vive no improviso: papel, WhatsApp, e-mail, planilha, ou digitado duas vezes.",

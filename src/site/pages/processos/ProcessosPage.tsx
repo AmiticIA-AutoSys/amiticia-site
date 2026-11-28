@@ -5,7 +5,7 @@ import { Container, Eyebrow, Reveal, Section } from "../../layout/primitives";
 import { useSitePage } from "../../layout/page-context";
 import { CONTACT_EMAIL } from "../../processos";
 import { IconTile } from "../home/sections/IconTile";
-import { brandBorder, cardClass, stepDiscClass, stepRingClass } from "../home/sections/recipes";
+import { brandBorder, cardClass } from "../home/sections/recipes";
 import { ProcessosForm } from "./ProcessosForm";
 
 /** One icon per sign, in the order of the copy: repeats, several people, a costly error, improvised. */
@@ -91,22 +91,39 @@ const PlacesSection = ({ copy }: { copy: ProcessosCopy["places"] }) => (
   </Section>
 );
 
+/**
+ * The four numbers, drawn as the data box that hangs under a process box in a value stream map: one
+ * row per number, its key in the left cell and, on the right, the blank the visitor fills in the form
+ * below (hidden on a phone, where the row needs the whole width for its question).
+ */
 const NumbersSection = ({ copy }: { copy: ProcessosCopy["numbers"] }) => (
   <Section className="border-t border-border/60">
     <Reveal className="max-w-3xl">
       <Eyebrow>{copy.eyebrow}</Eyebrow>
       <h2 className="v2-h2 mt-4">{copy.title}</h2>
     </Reveal>
-    <ol className="mt-10 grid gap-4 sm:grid-cols-2 md:mt-14 md:gap-5">
+    <Reveal
+      as="ol"
+      className={`mt-10 max-w-3xl overflow-hidden rounded-[20px] shadow-[var(--hairline)] md:mt-14 ${brandBorder}`}
+    >
       {copy.items.map((item, i) => (
-        <Reveal as="li" key={item} delay={i * 60} className={`flex items-center gap-4 p-5 md:p-6 ${cardClass}`}>
-          <span aria-hidden="true" className={stepRingClass}>
-            <span className={stepDiscClass}>{i + 1}</span>
+        <li
+          key={item}
+          className="grid grid-cols-[56px_minmax(0,1fr)] border-t border-border first:border-t-0 sm:grid-cols-[56px_minmax(0,1fr)_132px]"
+        >
+          <span
+            aria-hidden="true"
+            className="flex items-center justify-center border-r border-border bg-surface-raised text-base font-extrabold tabular-nums text-brand-cyan"
+          >
+            {i + 1}
           </span>
-          <p className="text-[17px] leading-relaxed text-foreground/90">{item}</p>
-        </Reveal>
+          <p className="self-center px-4 py-4 text-[17px] leading-relaxed text-foreground/90 md:px-5 md:py-5">{item}</p>
+          <span aria-hidden="true" className="hidden items-end border-l border-border px-4 pb-5 sm:flex">
+            <span className="block w-full border-b border-dashed border-subtle-foreground/60" />
+          </span>
+        </li>
       ))}
-    </ol>
+    </Reveal>
     <Reveal>
       <p className="mt-6 max-w-3xl text-muted-foreground md:mt-8">{copy.hint}</p>
     </Reveal>

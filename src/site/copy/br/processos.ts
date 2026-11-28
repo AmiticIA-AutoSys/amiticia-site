@@ -28,7 +28,7 @@ export const places: TitledItem[] = [
 
 /** The four signs of a process that costs a lot. */
 export const signs: TitledItem[] = [
-  { title: "Repete toda semana", text: "Ou todo dia. Quanto mais casos, mais pesa." },
+  { title: "Repete toda semana", text: "Ou todo dia. Quanto mais vezes, mais pesa." },
   { title: "Ocupa várias pessoas", text: "Horas de mais de uma pessoa, ou de alguém caro." },
   { title: "Erro custa dinheiro", text: "Retrabalho, atraso, multa, cliente perdido." },
   { title: "Vive no improviso", text: "Papel, WhatsApp, e-mail, planilha, ou digitado duas vezes." },
@@ -66,12 +66,12 @@ export const processos: ProcessosCopy = {
     eyebrow: "Para cada processo",
     title: "Quatro números, mesmo que de cabeça",
     items: [
-      "Quantos casos por mês, e no mês de pico.",
-      "Quantas pessoas mexem nele, e quantos minutos cada caso toma.",
+      "Quantas vezes por mês, e no mês de pico.",
+      "Quantas pessoas mexem nele, e quantos minutos cada vez toma.",
       "Quantos voltam ou dão retrabalho.",
       "Quanto custou o último erro.",
     ],
-    hint: "No dia, deixe aberto na tela o último caso real desse processo: o pedido, a planilha, a conversa ou a nota. E, se der, chame o responsável por ele.",
+    hint: "No dia, deixe aberto na tela o último exemplo real desse processo: o pedido, a planilha, a conversa ou a nota. E, se der, chame o responsável por ele.",
   },
   form: {
     eyebrow: "Se quiser adiantar",
@@ -82,14 +82,14 @@ export const processos: ProcessosCopy = {
       { key: "nome", label: "Nome curto", placeholders: ["Ex.: orçamento de obra", "Ex.: programação de entregas"] },
       {
         key: "casos",
-        label: "Casos por mês",
+        label: "Vezes por mês",
         placeholders: ["Ex.: 120", "Ex.: 300"],
-        messageLabel: "Casos por mês",
+        messageLabel: "Vezes por mês",
         inputMode: "numeric",
       },
       {
         key: "pessoas",
-        label: "Pessoas e minutos por caso",
+        label: "Pessoas e minutos por vez",
         placeholders: ["Ex.: 3 pessoas, 40 min", "Ex.: 2 pessoas, 15 min"],
         messageLabel: "Pessoas e minutos",
       },

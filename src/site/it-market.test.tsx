@@ -27,6 +27,21 @@ describe("/it home", () => {
     expect(screen.queryByText(/Patrícia/)).toBeNull();
   });
 
+  // 28/11: the Brazilian home dropped the bigger-job note, said "vezes" for "casos" and drew the process
+  // map. None of it reaches Italy: it has no such note, keeps its own three steps and the WaHub chat.
+  it("keeps its own how-we-work steps, with no Brazilian note, wording or process map", () => {
+    const { container } = renderAt("/it");
+    if (itCopy.home.layout === "consulting") throw new Error("the Italian home is the product-first layout");
+    const { process } = itCopy.home.custom;
+    expect(screen.getByRole("heading", { level: 3, name: process.title })).toBeInTheDocument();
+    for (const step of process.steps) {
+      expect(screen.getByRole("heading", { level: 4, name: step.title }).closest("li")).toHaveTextContent(step.description);
+    }
+    expect("larger" in itCopy.home).toBe(false);
+    expect(container.querySelector("[data-process-map]")).toBeNull();
+    expect(container.textContent).not.toMatch(/duas semanas|Em etapas|Mapa do processo|vezes/i);
+  });
+
   it("does not show Saiu no DOU, which is a Brazilian product", () => {
     const { container } = renderAt("/it");
     expect(container.textContent).not.toContain("Saiu no DOU");

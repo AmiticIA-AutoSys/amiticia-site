@@ -18,7 +18,7 @@ const MESSAGE = [
   "Olá! Os processos para a nossa conversa:",
   "",
   "Processo 1: orçamento de obra",
-  "Casos por mês: 120",
+  "Vezes por mês: 120",
   "Pessoas e minutos: 3 pessoas, 40 min",
   "Voltam: 1 em cada 10",
   "Último erro: R$ 4 mil",
@@ -29,7 +29,7 @@ const MESSAGE = [
 const MAILTO =
   "mailto:contato@amiticia.com.br?subject=Processos%20para%20a%20conversa&body=" +
   "Ol%C3%A1!%20Os%20processos%20para%20a%20nossa%20conversa%3A%0D%0A%0D%0A" +
-  "Processo%201%3A%20or%C3%A7amento%20de%20obra%0D%0ACasos%20por%20m%C3%AAs%3A%20120%0D%0A" +
+  "Processo%201%3A%20or%C3%A7amento%20de%20obra%0D%0AVezes%20por%20m%C3%AAs%3A%20120%0D%0A" +
   "Pessoas%20e%20minutos%3A%203%20pessoas%2C%2040%20min%0D%0AVoltam%3A%201%20em%20cada%2010%0D%0A" +
   "%C3%9Altimo%20erro%3A%20R%24%204%20mil%0D%0A%0D%0A" +
   "Processo%202%3A%20programa%C3%A7%C3%A3o%20de%20entregas";
