@@ -3,7 +3,7 @@ import { BR_HOST, IT_HOST, brUrl, getAs, itUrl } from "./fixtures";
 
 /** Section headings of the /br copy, in page order, written out by hand (as nginx serves them). */
 const sectionHeadings = [
-  "Sua equipe faz algum destes serviços toda semana?",
+  "Onde a sua operação perde tempo e dinheiro?",
   "Você decide a cada passo",
   "O que já construímos",
   "Quem cuida do seu projeto",
@@ -134,10 +134,10 @@ test.describe("raw HTML of the market pages", () => {
 });
 
 test.describe("the hero lead on the Brazilian home", () => {
-  const HIGHLIGHT = "Mapeamos o serviço repetitivo";
+  const HIGHLIGHT = "Usamos IA para reduzir custos na sua empresa.";
   const REST = " que mais toma tempo da sua equipe e colocamos a IA para trabalhar nele.";
   const TAGLINE =
-    "A primeira conversa é grátis: 30 minutos, por vídeo, sobre um processo, e você recebe o mapa dele no mesmo dia. Depois, a análise dos processos diz o que fazer e quanto custa.";
+    "A primeira conversa é grátis: 30 minutos, por vídeo, sobre o processo que mais pesa, e você recebe o mapa dele no mesmo dia. Depois, a análise dos processos diz o que fazer e quanto custa.";
   const DESCRIPTION_START = `${HIGHLIGHT}${REST}`;
   const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

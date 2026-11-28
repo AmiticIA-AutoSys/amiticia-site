@@ -33,7 +33,7 @@ describe("Brazilian home, consulting first", () => {
   it("shows the sections in the agreed order", () => {
     renderHome();
     expect(h2s()).toEqual([
-      "Sua equipe faz algum destes serviços toda semana?",
+      "Onde a sua operação perde tempo e dinheiro?",
       "Você decide a cada passo",
       "O que já construímos",
       "Quem cuida do seu projeto",
@@ -66,11 +66,12 @@ describe("Brazilian home, consulting first", () => {
 
 describe("home hero lead", () => {
   const TITLE = "IA funcionando no seu negócio.";
-  const HIGHLIGHT = "Mapeamos o serviço repetitivo";
-  const LEAD = `${HIGHLIGHT} que mais toma tempo da sua equipe e colocamos a IA para trabalhar nele.`;
+  const HIGHLIGHT = "Usamos IA para reduzir custos na sua empresa.";
+  const LEAD = `${HIGHLIGHT} Mapeamos onde a operação perde tempo e dinheiro e redesenhamos o processo com a ferramenta certa para cada passo.`;
   const TAGLINE =
-    "A primeira conversa é grátis: 30 minutos, por vídeo, sobre um processo, e você recebe o mapa dele no mesmo dia. Depois, a análise dos processos diz o que fazer e quanto custa.";
-  const DESCRIPTION = `${LEAD} A primeira conversa é grátis.`;
+    "A primeira conversa é grátis: 30 minutos, por vídeo, sobre o processo que mais pesa, e você recebe o mapa dele no mesmo dia. Depois, a análise dos processos diz o que fazer e quanto custa.";
+  const DESCRIPTION =
+    "Usamos IA para reduzir custos na sua empresa: mapeamos onde a operação perde tempo e dinheiro e redesenhamos o processo. A primeira conversa é grátis.";
 
   const hero = () => screen.getByRole("heading", { level: 1 }).closest("section")!;
 
@@ -138,19 +139,19 @@ describe("examples of where the work starts", () => {
     const how = document.getElementById("como-trabalhamos")!;
     expect(hero.compareDocumentPosition(section()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(section().compareDocumentPosition(how) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(section()).getByRole("heading", { level: 2 })).toHaveTextContent("Sua equipe faz algum destes serviços toda semana?");
+    expect(within(section()).getByRole("heading", { level: 2 })).toHaveTextContent("Onde a sua operação perde tempo e dinheiro?");
     expect(within(section()).getAllByRole("listitem")).toHaveLength(6);
   });
 
-  it("tells the reader he does not need to know what AI does", () => {
+  it("tells the reader the work goes beyond office tasks", () => {
     renderHome();
-    expect(section()).toHaveTextContent("Você não precisa saber o que a IA faz.");
-    expect(within(section()).getAllByRole("listitem")[0]).toHaveTextContent("Digitar no sistema o que chegou por WhatsApp, e-mail ou PDF.");
+    expect(section()).toHaveTextContent("Não é só serviço de escritório.");
+    expect(within(section()).getAllByRole("listitem")[0]).toHaveTextContent("Pedido, nota ou documento digitado de novo no sistema, linha por linha.");
   });
 
   it("says the work starts with one and the others come one at a time", () => {
     renderHome();
-    expect(section().textContent).toContain("Começamos por um deles. Os outros ficam para depois, um de cada vez, se você quiser.");
+    expect(section().textContent).toContain("Começamos pelo que mais pesa. Os outros ficam para depois, um de cada vez, se você quiser.");
     expect(section().textContent).not.toContain("Não se viu na lista");
   });
 });
@@ -439,13 +440,13 @@ describe("who it is for, and who it is not for", () => {
   it("names small businesses and a 30-minute conversation, and turns away a plain site or app", () => {
     renderHome();
     expect(list("Para quem é")[0]).toHaveTextContent(
-      "Empresas pequenas e médias em que a equipe gasta horas, toda semana, com serviço repetitivo.",
+      "Empresas em que um processo custa caro todo mês: horas da equipe, retrabalho, perda ou erro.",
     );
     expect(list("Para quem é")[2]).toHaveTextContent("separar 30 minutos");
     expect(list("Para quem não é")[1]).toHaveTextContent(
       "Quem quer o preço de um projeto grande antes de alguém olhar como o serviço é feito.",
     );
-    expect(list("Para quem não é")[0]).toHaveTextContent("Quem procura só um site, um aplicativo ou uma loja virtual.");
+    expect(list("Para quem não é")[0]).toHaveTextContent("Quem procura só um site ou uma loja virtual.");
   });
 });
 
