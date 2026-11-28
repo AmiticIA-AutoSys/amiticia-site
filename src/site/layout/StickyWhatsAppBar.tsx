@@ -4,12 +4,13 @@ import { useSitePage } from "./page-context";
 import { WhatsAppButton } from "./WhatsAppButton";
 
 /** In-page WhatsApp buttons that make the sticky bar redundant while fully on screen. */
-const PAGE_CTAS = 'a[data-placement="hero"], a[data-placement="cta"], a[data-placement="video"]';
+const PAGE_CTAS =
+  'a[data-placement="hero"], a[data-placement="cta"], a[data-placement="video"], a[data-placement="form"]';
 
 /**
  * Mobile only (< md): a full-width WhatsApp button pinned to the bottom, safe-area aware.
  * SiteLayout reserves its height at the end of the page so it never covers content.
- * It steps aside while the hero, closing or video end-card button is fully visible, so the two never stack;
+ * It steps aside while the hero, closing, video end-card or form send button is fully visible, so the two never stack;
  * without JS (or IntersectionObserver) it simply stays.
  */
 export const StickyWhatsAppBar = () => {

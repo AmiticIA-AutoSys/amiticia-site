@@ -2,7 +2,7 @@
  * Typed shape of the copy of one market. Each page has its own file per market
  * (copy/<market>/<page>.ts) so page work never collides; this file is the contract.
  */
-export type PageId = "home" | "wahub" | "unavailable";
+export type PageId = "home" | "wahub" | "processos" | "unavailable";
 
 export interface MetaCopy {
   title: string;
@@ -56,6 +56,12 @@ export interface Step {
   body: string;
 }
 
+/** A short title and one line under it: the places to look for a process, the signs of a costly one. */
+export interface TitledItem {
+  title: string;
+  text: string;
+}
+
 export interface ClosingCopy {
   title: string;
   body: string;
@@ -69,7 +75,7 @@ export interface HomeHeroCopy {
   tagline: string;
   primaryCta: string;
   secondaryCta: string;
-  /** In-page anchor of the secondary button. Not set: the products section (#produtos). */
+  /** Where the secondary button goes: an in-page anchor, or a path of the site. Not set: the products section (#produtos). */
   secondaryHref?: string;
 }
 
@@ -151,13 +157,18 @@ export interface ConsultingHomeCopy {
   whatsappMessage: string;
   stickyCta: string;
   hero: HomeHeroCopy;
-  /** Everyday manual jobs the reader may recognise, before the method; `note` says it starts with one. */
+  /**
+   * The places where a company loses time and money, before the method: each with a title and the
+   * examples a reader may recognise. `note` says the work starts with the heaviest; `cta` opens the
+   * form that picks two processes.
+   */
   examples: {
     eyebrow: string;
     title: string;
     lead: string;
-    items: string[];
+    items: TitledItem[];
     note: string;
+    cta: NavLink;
   };
   howItWorks: {
     eyebrow: string;
@@ -254,9 +265,59 @@ export interface UnavailableCopy {
   homeCta: string;
 }
 
+/** One field of the form: the same five for each of the two processes. */
+export type ProcessFieldKey = "nome" | "casos" | "pessoas" | "volta" | "erro";
+
+export interface ProcessField {
+  key: ProcessFieldKey;
+  label: string;
+  /** Placeholder of the first and of the second process. */
+  placeholders: [string, string];
+  /** Label of the field's line in the message sent to us. The name has none: it opens the process's block. */
+  messageLabel?: string;
+  inputMode?: "numeric";
+}
+
+/**
+ * The "choose two processes" page (Brazil, 28/11): what makes a process costly, where to look, the
+ * four numbers, and a form that saves in the browser and sends the answers by WhatsApp or e-mail.
+ * No server: the buttons are links. A market without this page leaves `MarketCopy.processos` unset.
+ */
+export interface ProcessosCopy {
+  meta: MetaCopy;
+  whatsappMessage: string;
+  stickyCta: string;
+  hero: { eyebrow: string; title: string; lead: string };
+  signs: { eyebrow: string; title: string; items: TitledItem[]; rule: string };
+  places: { eyebrow: string; title: string; items: TitledItem[]; hint: string };
+  numbers: { eyebrow: string; title: string; items: string[]; hint: string };
+  form: {
+    eyebrow: string;
+    title: string;
+    lead: string;
+    /** "Processo 1": the legend of each card; `{n}` is replaced by 1 or 2. */
+    legend: string;
+    fields: ProcessField[];
+    sendWhatsapp: string;
+    sendEmail: string;
+    copy: string;
+    /** Accessible name of the text the copy button falls back to. */
+    fallbackLabel: string;
+    /** What the visitor reads after each action. */
+    status: { needName: string; openingWhatsapp: string; openingEmail: string; copied: string; selectAndCopy: string };
+    /** The text we receive. `process` is "Processo {n}"; `noName` stands in for an empty name. */
+    message: { greeting: string; process: string; noName: string; emailSubject: string };
+  };
+  receives: { eyebrow: string; title: string; body: string };
+  /** Last line. `{whatsapp}` and `{email}` become links labelled `whatsappLabel` and the address. */
+  questions: { text: string; whatsappLabel: string };
+}
+
 export interface MarketCopy {
   common: CommonCopy;
   home: HomeCopy | ConsultingHomeCopy;
   wahub: WahubCopy;
   unavailable: UnavailableCopy;
+  /** Set only in a market with the page (see `Market.pages`). */
+  processos?: ProcessosCopy;
 }

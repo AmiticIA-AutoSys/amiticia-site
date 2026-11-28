@@ -3,7 +3,7 @@
 # screenshots of the market pages to shots/ (gitignored) and always removes the container. The image tag
 # and container name derive from the checkout folder, like scripts/e2e-preview.sh.
 # Arguments narrow the set: `npm run shots -- --market br --page home --device phone`
-# (market br|it, page home|wahub, device phone|desktop; comma-separated; --dry-run lists the files).
+# (market br|it, page home|wahub|processos, device phone|desktop; comma-separated; --dry-run lists the files).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

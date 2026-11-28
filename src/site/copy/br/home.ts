@@ -1,4 +1,6 @@
 import type { ConsultingHomeCopy } from "../types";
+// With the .ts extension: `npm run og` loads this file straight under Node, which needs it.
+import { places } from "./processos.ts";
 
 // Consulting first (decision of 14/11): the method leads, the products move down. Reworded on 17/11
 // so that no line counts clients, none promises a finished job in a fixed time, and a reader who
@@ -7,6 +9,8 @@ import type { ConsultingHomeCopy } from "../types";
 // the client's own task, "trabalho" is ours; "passo" is one of the three steps, "etapa" is one
 // slice of the construction. Three things are the product owner's and not decided: a price on the
 // site (see howItWorks.price), which CNPJ appears, and whether the city appears (see about.lead).
+// 28/11: the home and the pre-meeting form are one story. The four places the home lists, and the four
+// signs of "Para quem é", are the form's (processos.ts), and the buttons lead to the form (/processos).
 export const home: ConsultingHomeCopy = {
   layout: "consulting",
   meta: {
@@ -23,22 +27,16 @@ export const home: ConsultingHomeCopy = {
     tagline:
       "A primeira conversa é grátis: 30 minutos, por vídeo, sobre o processo que mais pesa, e você recebe o mapa dele no mesmo dia. Depois, a análise dos processos diz o que fazer e quanto custa.",
     primaryCta: "Marcar a conversa",
-    secondaryCta: "Ver como funciona",
-    secondaryHref: "#como-trabalhamos",
+    secondaryCta: "Escolher os processos",
+    secondaryHref: "/processos",
   },
   examples: {
     eyebrow: "Onde cortamos custo",
     title: "Onde a sua operação perde tempo e dinheiro?",
     lead: "Não é só serviço de escritório. Olhamos o processo inteiro, do pedido à entrega, e usamos o que resolve: aplicativo, integração entre sistemas, painel, estatística, otimização ou modelos de linguagem.",
-    items: [
-      "Pedido, nota ou documento digitado de novo no sistema, linha por linha.",
-      "Planilha conferida à mão contra o sistema, a nota ou o extrato.",
-      "Equipe em campo que anota no papel e repassa depois: fotos, medidas, checklists.",
-      "Compra, estoque ou produção planejados no olho, sem previsão.",
-      "Rota, escala ou agenda montada à mão toda semana.",
-      "As mesmas perguntas de cliente respondidas o dia inteiro.",
-    ],
+    items: places,
     note: "Começamos pelo que mais pesa. Os outros ficam para depois, um de cada vez, se você quiser.",
+    cta: { label: "Escolher os dois processos", to: "/processos" },
   },
   howItWorks: {
     eyebrow: "Como funciona",
@@ -126,21 +124,23 @@ export const home: ConsultingHomeCopy = {
   fit: {
     title: "É para a sua empresa?",
     forTitle: "Para quem é",
+    // The form's four signs, one line each (processos.ts has them in full).
     forItems: [
-      "Empresas em que um processo custa caro todo mês: horas da equipe, retrabalho, perda ou erro.",
-      "Quem prefere começar pequeno e ver funcionando antes de investir mais.",
-      "Quem pode separar 30 minutos para contar como o serviço é feito hoje e mostrar o último caso real.",
+      "Repete toda semana, ou todo dia: quanto mais casos, mais pesa.",
+      "Ocupa várias pessoas: horas de mais de uma pessoa, ou de alguém caro.",
+      "Erro custa dinheiro: retrabalho, atraso, multa, cliente perdido.",
+      "Vive no improviso: papel, WhatsApp, e-mail, planilha, ou digitado duas vezes.",
     ],
     notForTitle: "Para quem não é",
     notForItems: [
       "Quem procura só um site ou uma loja virtual.",
-      "Quem quer o preço de um projeto grande antes de alguém olhar como o serviço é feito.",
+      "Quem só tem processos que acontecem menos de uma vez por semana, ou que tomam poucas horas de uma pessoa só.",
       "Quem espera que a IA substitua a equipe inteira.",
     ],
   },
   closing: {
     title: "Vamos conversar?",
-    body: "Você marca pelo WhatsApp e a conversa é por vídeo: 30 minutos, sem custo. No mesmo dia você recebe o mapa do processo em uma página.",
+    body: "Você marca pelo WhatsApp e a conversa é por vídeo: 30 minutos, sem custo. No mesmo dia você recebe o mapa do processo em uma página. Se quiser adiantar, escolha antes os dois processos que mais pesam.",
     cta: "Marcar a conversa",
   },
 };

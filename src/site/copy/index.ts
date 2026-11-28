@@ -1,5 +1,5 @@
 import type { MarketId } from "../markets";
-import type { MarketCopy } from "./types";
+import type { MarketCopy, MetaCopy, PageId } from "./types";
 import { brCopy } from "./br";
 import { itCopy } from "./it";
 
@@ -10,6 +10,20 @@ export const copyFor = (market: MarketId): MarketCopy => {
   const copy = copies[market];
   if (!copy) throw new Error(`No copy for market "${market}"`);
   return copy;
+};
+
+/** What every page's copy carries: its head tags, the WhatsApp message and the sticky bar label. */
+export interface PageCopy {
+  meta: MetaCopy;
+  whatsappMessage: string;
+  stickyCta: string;
+}
+
+/** The copy of `page` in a market's copy. Throws when the market has no such page, so a route cannot outlive its copy. */
+export const pageCopyOf = (copy: MarketCopy, page: PageId): PageCopy => {
+  const found = copy[page];
+  if (!found) throw new Error(`No copy for page "${page}"`);
+  return found;
 };
 
 /** Fills a pending claim's template, or returns null while its value is unconfirmed. */

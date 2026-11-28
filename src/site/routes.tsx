@@ -1,15 +1,16 @@
 /* eslint-disable react-refresh/only-export-components -- route table module: data plus route elements */
 import type { ComponentType } from "react";
 import { Route, Routes } from "react-router-dom";
-import { homePath, liveMarkets, markets, type MarketId } from "./markets";
+import { extraPagePath, homePath, liveMarkets, markets, type MarketId } from "./markets";
 import { productPath, products, productsFor, type ProductId } from "./products";
 import type { PageId } from "./copy/types";
-import { copyFor, fillProduct } from "./copy";
+import { copyFor, fillProduct, pageCopyOf } from "./copy";
 import { ogImageFor, type PageMeta } from "./meta";
 import { SitePageProvider } from "./layout/page-context";
 import { SiteLayout } from "./layout/SiteLayout";
 import { HomePage } from "./pages/home/HomePage";
 import { WahubPage } from "./pages/wahub/WahubPage";
+import { ProcessosPage } from "./pages/processos/ProcessosPage";
 import { UnavailablePage } from "./pages/unavailable/UnavailablePage";
 
 export interface SiteRoute {
@@ -23,11 +24,12 @@ export interface SiteRoute {
 const pageComponents: Record<Exclude<PageId, "unavailable">, ComponentType> = {
   home: HomePage,
   wahub: WahubPage,
+  processos: ProcessosPage,
 };
 
 const metaOf = (market: MarketId, page: PageId, path: string, product?: ProductId): PageMeta => {
   const fill = (s: string) => (product ? fillProduct(s, products[product].name) : s);
-  const { title, description } = copyFor(market)[page].meta;
+  const { title, description } = pageCopyOf(copyFor(market), page).meta;
   return {
     title: fill(title),
     description: fill(description),
@@ -63,7 +65,9 @@ const unavailableRoute = (market: MarketId, product: ProductId): SiteRoute => {
 
 /**
  * The single list of market routes: used by the app router and by the prerender. Every product
- * path exists in every live market, so swapping the market prefix never leads to a 404.
+ * path exists in every live market, so swapping the market prefix never leads to a 404. The extra
+ * pages (`Market.pages`) exist only where the market lists them; its home is where the language
+ * switcher sends a visitor from a page the other market lacks.
  */
 export const siteRoutes: SiteRoute[] = liveMarkets().flatMap((m) => {
   const sold = productsFor(m.id).map((p) => p.id);
@@ -72,6 +76,7 @@ export const siteRoutes: SiteRoute[] = liveMarkets().flatMap((m) => {
     ...(Object.keys(products) as ProductId[]).map((id) =>
       sold.includes(id) ? route(m.id, id, productPath(m.id, id)) : unavailableRoute(m.id, id),
     ),
+    ...m.pages.map((page) => route(m.id, page, extraPagePath(m.id, page))),
   ];
 });
 

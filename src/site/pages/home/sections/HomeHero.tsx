@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
 import { TextureOverlay } from "@/components/kit/cult/texture-overlay";
 import type { HomeCopy } from "../../../copy/types";
 import type { MarketId } from "../../../markets";
@@ -25,6 +26,20 @@ const titleStyle: CSSProperties = {
   backgroundClip: "text",
   color: "transparent",
 };
+
+/** The hero's second button: a link down the page for an anchor, a router link to another page for a path. */
+const SecondaryCta = ({ href, children }: { href: string; children: string }) =>
+  href.startsWith("/") ? (
+    <Link to={href} className={secondaryButtonClass}>
+      {children}
+      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+    </Link>
+  ) : (
+    <a href={href} className={secondaryButtonClass}>
+      {children}
+      <ArrowDown className="h-4 w-4" aria-hidden="true" />
+    </a>
+  );
 
 // Above the fold: never animated from opacity 0 (DESIGN.md rule 3).
 export const HomeHero = ({ market, copy }: { market: MarketId; copy: HomeCopy["hero"] }) => (
@@ -65,10 +80,7 @@ export const HomeHero = ({ market, copy }: { market: MarketId; copy: HomeCopy["h
             <WhatsAppButton placement="hero" size="lg">
               {copy.primaryCta}
             </WhatsAppButton>
-            <a href={copy.secondaryHref ?? "#produtos"} className={secondaryButtonClass}>
-              {copy.secondaryCta}
-              <ArrowDown className="h-4 w-4" aria-hidden="true" />
-            </a>
+            <SecondaryCta href={copy.secondaryHref ?? "#produtos"}>{copy.secondaryCta}</SecondaryCta>
           </div>
         </div>
         <HeroIllustration market={market} />

@@ -92,13 +92,14 @@ describe("home hero lead", () => {
     expect(hero().querySelector("p.v2-lead")!.nextElementSibling!.textContent).toBe(TAGLINE);
   });
 
-  it("offers the WhatsApp button and a link down to how it works", () => {
+  it("offers the WhatsApp button and a link to the form that picks two processes", () => {
     renderHome();
     expect(within(hero()).getByRole("link", { name: /Marcar a conversa/ })).toHaveAttribute(
       "href",
       expect.stringContaining("https://wa.me/"),
     );
-    expect(within(hero()).getByRole("link", { name: "Ver como funciona" })).toHaveAttribute("href", "#como-trabalhamos");
+    expect(within(hero()).getByRole("link", { name: "Escolher os processos" })).toHaveAttribute("href", "/processos");
+    expect(within(hero()).queryByRole("link", { name: "Ver como funciona" })).toBeNull();
   });
 
   it("drops the old lead, the old title and the jargon", () => {
@@ -133,20 +134,38 @@ describe("home hero lead", () => {
 describe("examples of where the work starts", () => {
   const section = () => document.getElementById("onde-ajuda") as HTMLElement;
 
-  it("comes between the hero and how it works, with six examples", () => {
+  it("comes between the hero and how it works, with the form's four places", () => {
     renderHome();
     const hero = screen.getByRole("heading", { level: 1 }).closest("section")!;
     const how = document.getElementById("como-trabalhamos")!;
     expect(hero.compareDocumentPosition(section()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(section().compareDocumentPosition(how) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(section()).getByRole("heading", { level: 2 })).toHaveTextContent("Onde a sua operação perde tempo e dinheiro?");
-    expect(within(section()).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(section()).getAllByRole("listitem")).toHaveLength(4);
   });
 
-  it("tells the reader the work goes beyond office tasks", () => {
+  it("tells the reader the work goes beyond office tasks, from repeating to operating", () => {
     renderHome();
     expect(section()).toHaveTextContent("Não é só serviço de escritório.");
-    expect(within(section()).getAllByRole("listitem")[0]).toHaveTextContent("Pedido, nota ou documento digitado de novo no sistema, linha por linha.");
+    const places = within(section()).getAllByRole("listitem");
+    expect(places.map((li) => within(li).getByRole("heading", { level: 3 }).textContent)).toEqual([
+      "Repetir",
+      "Ler e responder",
+      "Decidir e planejar",
+      "Operar",
+    ]);
+    expect(places[0]).toHaveTextContent("Copiar de um sistema para outro, conferir pedido ou nota, juntar planilhas, cobrar retorno.");
+    expect(places[3]).toHaveTextContent("Máquina parada, sobra e refugo, contar o que há no pátio, carga ou entrega errada, medir o que foi feito na obra.");
+  });
+
+  // 28/11: the home and the form are one story; the places are written once and the page shows the same four.
+  it("shows the same four places, word for word, as the form page", () => {
+    expect(brCopy.home.layout === "consulting" && brCopy.home.examples.items).toEqual(brCopy.processos!.places.items);
+  });
+
+  it("ends in a button to the form that picks two processes", () => {
+    renderHome();
+    expect(within(section()).getByRole("link", { name: "Escolher os dois processos" })).toHaveAttribute("href", "/processos");
   });
 
   it("says the work starts with one and the others come one at a time", () => {
@@ -429,32 +448,44 @@ describe("who it is for, and who it is not for", () => {
   const list = (title: string) =>
     within(within(section()).getByRole("heading", { level: 3, name: title }).closest("div")!).getAllByRole("listitem");
 
-  it("comes after the proof and lists three of each", () => {
+  it("comes after the proof and lists the form's four signs, then three who it is not for", () => {
     renderHome();
     const about = document.getElementById("quem-somos")!;
     expect(about.compareDocumentPosition(section()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(list("Para quem é")).toHaveLength(3);
+    expect(list("Para quem é")).toHaveLength(4);
     expect(list("Para quem não é")).toHaveLength(3);
   });
 
-  it("names small businesses and a 30-minute conversation, and turns away a plain site or app", () => {
+  // 28/11: the signs are the form's, one line each, in the form's order and words.
+  it("says who it is for with the form's four signs, one line each", () => {
     renderHome();
-    expect(list("Para quem é")[0]).toHaveTextContent(
-      "Empresas em que um processo custa caro todo mês: horas da equipe, retrabalho, perda ou erro.",
-    );
-    expect(list("Para quem é")[2]).toHaveTextContent("separar 30 minutos");
-    expect(list("Para quem não é")[1]).toHaveTextContent(
-      "Quem quer o preço de um projeto grande antes de alguém olhar como o serviço é feito.",
-    );
-    expect(list("Para quem não é")[0]).toHaveTextContent("Quem procura só um site ou uma loja virtual.");
+    expect(list("Para quem é").map((li) => li.textContent)).toEqual([
+      "Repete toda semana, ou todo dia: quanto mais casos, mais pesa.",
+      "Ocupa várias pessoas: horas de mais de uma pessoa, ou de alguém caro.",
+      "Erro custa dinheiro: retrabalho, atraso, multa, cliente perdido.",
+      "Vive no improviso: papel, WhatsApp, e-mail, planilha, ou digitado duas vezes.",
+    ]);
+    const titles = brCopy.processos!.signs.items.map((s) => s.title);
+    list("Para quem é").forEach((li, i) => expect(li.textContent!.startsWith(titles[i])).toBe(true));
+  });
+
+  it("turns away a plain site, what the form says does not fit, and the hope that AI replaces the team", () => {
+    renderHome();
+    expect(list("Para quem não é").map((li) => li.textContent)).toEqual([
+      "Quem procura só um site ou uma loja virtual.",
+      "Quem só tem processos que acontecem menos de uma vez por semana, ou que tomam poucas horas de uma pessoa só.",
+      "Quem espera que a IA substitua a equipe inteira.",
+    ]);
   });
 });
 
 describe("home closing", () => {
-  it("asks for the free conversation on WhatsApp", () => {
+  it("asks for the free conversation on WhatsApp, and points to the two processes to bring", () => {
     renderHome();
     const closing = screen.getByRole("heading", { level: 2, name: "Vamos conversar?" }).parentElement!;
-    expect(closing).toHaveTextContent("Você marca pelo WhatsApp e a conversa é por vídeo: 30 minutos, sem custo. No mesmo dia você recebe o mapa do processo em uma página.");
+    expect(closing).toHaveTextContent(
+      "Você marca pelo WhatsApp e a conversa é por vídeo: 30 minutos, sem custo. No mesmo dia você recebe o mapa do processo em uma página. Se quiser adiantar, escolha antes os dois processos que mais pesam.",
+    );
     expect(within(closing).getByRole("link", { name: /Marcar a conversa/ })).toHaveAttribute(
       "href",
       expect.stringContaining("https://wa.me/"),
@@ -541,5 +572,11 @@ describe("the Italian home", () => {
   it("keeps its hero button pointing at its product", () => {
     renderSite("/it");
     expect(screen.getByRole("link", { name: /Scopri il prodotto/ })).toHaveAttribute("href", "#produtos");
+  });
+
+  it("has no form page and never links to one", () => {
+    expect(itCopy.processos).toBeUndefined();
+    const { container } = renderSite("/it");
+    expect(container.querySelector('a[href*="processos"]')).toBeNull();
   });
 });

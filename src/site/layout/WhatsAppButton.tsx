@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { trackWhatsAppClick, type WhatsAppPlacement } from "../analytics";
 import { useSitePage } from "./page-context";
@@ -14,6 +14,10 @@ interface WhatsAppButtonProps {
   /** Visible label (pill, bar). For the icon variant it becomes the accessible name. */
   children: ReactNode;
   className?: string;
+  /** A link of its own, instead of the page's message: the form's send button carries what the visitor typed. */
+  href?: string;
+  /** Runs first. A click it cancels (preventDefault) opens no chat, so it is not tracked. */
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }
 
 const base =
@@ -31,16 +35,27 @@ const variants: Record<Variant, string> = {
  * The only way the v2 pages open WhatsApp: green, with the glyph and dark text (DESIGN.md
  * rule 2), the page's own pre-filled message, and a tracked click.
  */
-export const WhatsAppButton = ({ placement, variant = "pill", size = "md", children, className }: WhatsAppButtonProps) => {
+export const WhatsAppButton = ({
+  placement,
+  variant = "pill",
+  size = "md",
+  children,
+  className,
+  href,
+  onClick,
+}: WhatsAppButtonProps) => {
   const { market, page, whatsappHref, copy } = useSitePage();
   const isIcon = variant === "icon";
   return (
     <a
-      href={whatsappHref}
+      href={href ?? whatsappHref}
       target="_blank"
       rel="noopener noreferrer"
       data-placement={placement}
-      onClick={() => trackWhatsAppClick({ market, page, placement })}
+      onClick={(event) => {
+        onClick?.(event);
+        if (!event.defaultPrevented) trackWhatsAppClick({ market, page, placement });
+      }}
       className={cn(base, variants[variant], variant === "pill" && size === "lg" && "min-h-[52px] px-7 text-base", className)}
     >
       <WhatsAppGlyph className={isIcon ? "h-[22px] w-[22px]" : "h-5 w-5 shrink-0"} />

@@ -135,10 +135,11 @@ test.describe("raw HTML of the market pages", () => {
 
 test.describe("the hero lead on the Brazilian home", () => {
   const HIGHLIGHT = "Usamos IA para reduzir custos na sua empresa.";
-  const REST = " que mais toma tempo da sua equipe e colocamos a IA para trabalhar nele.";
+  const REST = " Mapeamos onde a operação perde tempo e dinheiro e redesenhamos o processo com a ferramenta certa para cada passo.";
   const TAGLINE =
     "A primeira conversa é grátis: 30 minutos, por vídeo, sobre o processo que mais pesa, e você recebe o mapa dele no mesmo dia. Depois, a análise dos processos diz o que fazer e quanto custa.";
-  const DESCRIPTION_START = `${HIGHLIGHT}${REST}`;
+  const DESCRIPTION =
+    "Usamos IA para reduzir custos na sua empresa: mapeamos onde a operação perde tempo e dinheiro e redesenhamos o processo. A primeira conversa é grátis.";
   const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
   test("says what the company does in the lead and in every description tag of the raw HTML", async ({ request, isMobile }) => {
@@ -150,7 +151,7 @@ test.describe("the hero lead on the Brazilian home", () => {
     );
     expect(html).toContain(`>${TAGLINE}</p>`);
     for (const tag of ['name="description"', 'property="og:description"', 'name="twitter:description"']) {
-      expect(html).toContain(`<meta ${tag} content="${DESCRIPTION_START}`);
+      expect(html).toContain(`<meta ${tag} content="${DESCRIPTION}" />`);
     }
   });
 
@@ -170,6 +171,53 @@ test.describe("the hero lead on the Brazilian home", () => {
     await expect(lead).toHaveText(HIGHLIGHT + REST);
     await expect(lead.locator("xpath=following-sibling::*[1]")).toHaveText(TAGLINE);
     await expect(page.locator("footer").getByText("IA funcionando no seu negócio.", { exact: true })).toBeVisible();
+  });
+});
+
+// 28/11: the home and the pre-meeting form are one story: where the operation loses money (the form's four
+// places), then the button to the form, then the free conversation.
+test.describe("from the Brazilian home to the form that picks two processes", () => {
+  const PLACES = ["Repetir", "Ler e responder", "Decidir e planejar", "Operar"];
+
+  test("the prerendered HTML lists the four places with their examples, and the links to /processos", async ({ request, isMobile }) => {
+    test.skip(!isMobile, "HTML is viewport-independent: run once");
+    const html = await (await getAs(request, BR_HOST, "/")).text();
+    const section = html.match(/<section[^>]*id="onde-ajuda"[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect([...section.matchAll(/<h3[^>]*>([^<]*)<\/h3>/g)].map((m) => m[1])).toEqual(PLACES);
+    expect(section).toContain("Copiar de um sistema para outro, conferir pedido ou nota, juntar planilhas, cobrar retorno.");
+    expect(section).toContain("Máquina parada, sobra e refugo, contar o que há no pátio, carga ou entrega errada, medir o que foi feito na obra.");
+    expect(section).toMatch(/<a[^>]*href="\/processos"[^>]*>Escolher os dois processos/);
+    expect(html).toMatch(/<a[^>]*href="\/processos"[^>]*>Escolher os processos/);
+    expect(html).not.toContain("Ver como funciona");
+  });
+
+  test("the hero button opens the form page without a full reload", async ({ page }) => {
+    await page.goto(brUrl("/"), { waitUntil: "networkidle" });
+    await page.evaluate(() => ((window as unknown as { __kept: boolean }).__kept = true));
+    await page.getByRole("link", { name: "Escolher os processos" }).click();
+    await expect(page).toHaveURL(brUrl("/processos"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Antes da conversa: escolha dois processos");
+    expect(await page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept)).toBe(true);
+  });
+
+  test("the button under the four places opens the same page", async ({ page }) => {
+    await page.goto(brUrl("/"), { waitUntil: "networkidle" });
+    const section = page.locator("#onde-ajuda");
+    await section.scrollIntoViewIfNeeded();
+    await section.getByRole("link", { name: "Escolher os dois processos" }).click();
+    await expect(page).toHaveURL(brUrl("/processos"));
+  });
+
+  test("who it is for lists the four signs, and the way down to how it works stays in the menu", async ({ page, isMobile }) => {
+    await page.goto(brUrl("/"), { waitUntil: "networkidle" });
+    await expect(page.locator("#para-quem-e li")).toHaveCount(7);
+    await expect(page.locator("#para-quem-e")).toContainText("Vive no improviso: papel, WhatsApp, e-mail, planilha, ou digitado duas vezes.");
+    if (isMobile) {
+      await page.getByRole("button", { name: "Abrir menu" }).click();
+      await expect(page.getByRole("dialog").getByRole("link", { name: "Como trabalhamos" })).toHaveAttribute("href", "/#como-trabalhamos");
+    } else {
+      await expect(page.getByRole("banner").getByRole("link", { name: "Como trabalhamos" })).toHaveAttribute("href", "/#como-trabalhamos");
+    }
   });
 });
 
