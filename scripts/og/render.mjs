@@ -7,6 +7,7 @@ import path from "node:path";
 import { chromium } from "@playwright/test";
 import { home as brHome } from "../../src/site/copy/br/home.ts";
 import { wahub as brWahub } from "../../src/site/copy/br/wahub.ts";
+import { processos as brProcessos } from "../../src/site/copy/br/processos.ts";
 import { home as itHome } from "../../src/site/copy/it/home.ts";
 import { wahub as itWahub } from "../../src/site/copy/it/wahub.ts";
 import { homeTemplate, wahubTemplate } from "./templates.mjs";
@@ -42,6 +43,10 @@ const pages = [
   {
     file: "br-wahub.jpg",
     html: wahubTemplate({ ...assets, lang: "pt-BR", shotUrl: brShotUrl, h1: brWahub.hero.title, eyebrow: brWahub.hero.eyebrow }),
+  },
+  {
+    file: "br-processos.jpg",
+    html: homeTemplate({ ...assets, lang: "pt-BR", h1: brProcessos.hero.title, eyebrow: brProcessos.hero.eyebrow, chips: [] }),
   },
   {
     file: "it-home.jpg",

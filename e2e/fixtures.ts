@@ -59,6 +59,17 @@ export const brPages: MarketPage[] = [
     h1: "Seu time inteiro atendendo no mesmo número do WhatsApp",
     message: "Olá! Vi o WaHub no site da AmiticIA e gostaria de saber mais.",
   },
+  {
+    host: BR_HOST,
+    origin: "https://amiticia.com.br",
+    path: "/processos",
+    url: brUrl("/processos"),
+    lang: "pt-BR",
+    number: BR_NUMBER,
+    title: "AmiticIA - Escolha dois processos para a conversa",
+    h1: "Antes da conversa: escolha dois processos",
+    message: "Olá! Vim pelo site da AmiticIA e quero marcar a conversa de 30 minutos.",
+  },
 ];
 
 export const itPages: MarketPage[] = [

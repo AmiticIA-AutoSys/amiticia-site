@@ -2,7 +2,7 @@ import { routerFuture } from "./router-future";
 import { describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { alternateMarkets, homePath, liveMarkets, markets, productPath } from "./markets";
+import { alternateMarkets, extraPagePath, homePath, liveMarkets, markets, productPath } from "./markets";
 import { productsFor } from "./products";
 import { metaFor, prerenderFile, prerenderPaths, siteRoutes } from "./routes";
 import { LanguageSwitcher } from "./layout/LanguageSwitcher";
@@ -39,14 +39,15 @@ describe("market and product registry", () => {
     expect(productsFor("en")).toEqual([]);
   });
 
-  it("prerenders each live market's home and its product pages", () => {
-    expect(prerenderPaths).toEqual(["/", "/wahub", "/it", "/it/wahub"]);
+  it("prerenders each live market's home, its product pages and the extra pages it lists", () => {
+    expect(prerenderPaths).toEqual(["/", "/wahub", "/processos", "/it", "/it/wahub"]);
   });
 
   it("writes each page to dist/<market>/<path within the market>/index.html, never over the SPA shell", () => {
     expect(siteRoutes.map(prerenderFile)).toEqual([
       "br/index.html",
       "br/wahub/index.html",
+      "br/processos/index.html",
       "it/index.html",
       "it/wahub/index.html",
     ]);
@@ -55,6 +56,20 @@ describe("market and product registry", () => {
 
   it("leaves the market pages indexable", () => {
     expect(metaFor("/it/wahub")?.noindex).toBeFalsy();
+    expect(metaFor("/processos")?.noindex).toBeFalsy();
+  });
+
+  it("gives the form page to Brazil only: Italy has no route, no copy and no meta for it", () => {
+    expect(markets.br.pages).toEqual(["processos"]);
+    expect(markets.it.pages).toEqual([]);
+    expect(extraPagePath("br", "processos")).toBe("/processos");
+    expect(siteRoutes.filter((r) => r.page === "processos").map((r) => `${r.market} ${r.path}`)).toEqual(["br /processos"]);
+    expect(metaFor("/it/processos")).toBeUndefined();
+    expect(metaFor("/processos")).toMatchObject({
+      title: "AmiticIA - Escolha dois processos para a conversa",
+      origin: "https://amiticia.com.br",
+      ogImage: "/og/br-processos.jpg",
+    });
   });
 });
 
@@ -95,6 +110,10 @@ describe("LanguageSwitcher", () => {
     expect(switcherHref("it", "/it/wahub", "Português")).toHaveAttribute("href", "https://amiticia.com.br/wahub");
     cleanup();
     expect(switcherHref("it", "/it", "Português")).toHaveAttribute("href", "https://amiticia.com.br/");
+  });
+
+  it("sends the form page to the Italian home, which has no such page", () => {
+    expect(switcherHref("br", "/processos", "Italiano")).toHaveAttribute("href", "https://amiticia.cc/it");
   });
 
   it("keeps hreflang on the switcher link", () => {

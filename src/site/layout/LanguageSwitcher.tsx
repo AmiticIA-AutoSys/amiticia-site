@@ -1,5 +1,5 @@
 import { Globe } from "lucide-react";
-import { alternateMarkets, homePath, markets, type Market, type MarketId } from "../markets";
+import { alternateMarkets, extraPages, homePath, markets, type Market, type MarketId } from "../markets";
 
 interface LanguageSwitcherProps {
   market: MarketId;
@@ -13,11 +13,13 @@ interface LanguageSwitcherProps {
 /**
  * Absolute URL of the same page in market `to`: it lives on that market's own domain, so the link is
  * a plain <a>, not a router link. /wahub (br) → https://amiticia.cc/it/wahub. Every product path
- * exists in every live market.
+ * exists in every live market; an extra page (/processos) exists only in the markets that list it,
+ * and the market without it gets its home, never a missing page.
  */
 const urlIn = (to: MarketId, from: MarketId, path?: string): string => {
   const within = path?.startsWith(markets[from].basePath) ? path.slice(markets[from].basePath.length) : "";
-  const rest = within === "/" ? "" : within;
+  const extra = extraPages.find((page) => within === `/${page}`);
+  const rest = within === "/" || (extra && !markets[to].pages.includes(extra)) ? "" : within;
   return `${markets[to].origin}${rest ? `${markets[to].basePath}${rest}` : homePath(to)}`;
 };
 

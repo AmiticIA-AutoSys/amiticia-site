@@ -1,4 +1,6 @@
 import type { ConsultingHomeCopy } from "../types";
+// With the .ts extension: `npm run og` loads this file straight under Node, which needs it.
+import { places } from "./processos.ts";
 
 // Consulting first (decision of 14/11): the method leads, the products move down. Reworded on 17/11
 // so that no line counts clients, none promises a finished job in a fixed time, and a reader who
@@ -7,38 +9,60 @@ import type { ConsultingHomeCopy } from "../types";
 // the client's own task, "trabalho" is ours; "passo" is one of the three steps, "etapa" is one
 // slice of the construction. Three things are the product owner's and not decided: a price on the
 // site (see howItWorks.price), which CNPJ appears, and whether the city appears (see about.lead).
+// 28/11: the home and the pre-meeting form are one story. The four places the home lists, and the four
+// signs of "Para quem é", are the form's (processos.ts), and the buttons lead to the form (/processos).
 export const home: ConsultingHomeCopy = {
   layout: "consulting",
   meta: {
     title: "AmiticIA - IA funcionando no seu negócio",
     description:
-      "Vamos até a sua empresa, encontramos o serviço repetitivo que mais toma tempo da sua equipe e colocamos a IA para trabalhar nele. A primeira conversa é grátis.",
+      "Usamos IA para reduzir custos na sua empresa: mapeamos onde a operação perde tempo e dinheiro e redesenhamos o processo. A primeira conversa é grátis.",
   },
   whatsappMessage: "Olá! Vim pelo site da AmiticIA e quero marcar a conversa de 30 minutos.",
   stickyCta: "Marcar a conversa",
   hero: {
     title: "IA funcionando no seu negócio.",
-    leadHighlight: "Vamos até a sua empresa",
-    leadRest: ", encontramos o serviço repetitivo que mais toma tempo da sua equipe e colocamos a IA para trabalhar nele.",
+    leadHighlight: "Usamos IA para reduzir custos na sua empresa.",
+    leadRest: " Mapeamos onde a operação perde tempo e dinheiro e redesenhamos o processo com a ferramenta certa para cada passo.",
     tagline:
-      "A primeira conversa é grátis: 30 minutos, por telefone. Depois, uma semana de diagnóstico diz o que fazer e quanto custa.",
+      "A primeira conversa é grátis: 30 minutos, por vídeo, sobre o processo que mais pesa, e você recebe o mapa dele no mesmo dia. Depois, a análise dos processos diz o que fazer e quanto custa.",
     primaryCta: "Marcar a conversa",
-    secondaryCta: "Ver como funciona",
-    secondaryHref: "#como-trabalhamos",
+    secondaryCta: "Escolher os processos",
+    secondaryHref: "/processos",
+    // 28/11: the picture under the hero is the map we deliver after the free conversation, drawn as an
+    // example (no client, no money, no hours, no result); the WaHub chat lives on /wahub. The four tools
+    // in "Depois" are four kinds of the same range, so the picture does not read as a chatbot.
+    processMap: {
+      label: "Mapa do processo · exemplo",
+      title: "Pedido de cliente, do e-mail ao faturamento",
+      before: {
+        label: "Hoje",
+        steps: [
+          { text: "Pedido chega por e-mail ou WhatsApp" },
+          { text: "Alguém digita no sistema" },
+          { text: "Conferido à mão com a planilha", mark: "trava aqui" },
+          { text: "Volta para o cliente com erro", mark: "retrabalho" },
+          { text: "Faturado" },
+        ],
+      },
+      after: {
+        label: "Depois",
+        steps: [
+          { text: "O pedido é lido e organizado", tool: "IA lê o pedido", kind: "read" },
+          { text: "Entra no sistema sem digitar", tool: "Integração", kind: "integration" },
+          { text: "Só o que foge da regra passa por gente", tool: "Pessoa aprova", kind: "person" },
+          { text: "Faturado, com o andamento à vista", tool: "Painel", kind: "dashboard" },
+        ],
+      },
+    },
   },
   examples: {
-    eyebrow: "Onde a IA ajuda",
-    title: "Sua equipe faz algum destes serviços toda semana?",
-    lead: "Você não precisa saber o que a IA faz. Se um destes serviços se repete na sua empresa, é por aí que o trabalho costuma começar.",
-    items: [
-      "Digitar no sistema o que chegou por WhatsApp, e-mail ou PDF.",
-      "Conferir nota fiscal, boleto ou extrato com a planilha.",
-      "Cobrar de cliente documento, resposta ou pagamento atrasado, um por um.",
-      "Responder as mesmas perguntas no WhatsApp o dia inteiro.",
-      "Fechar o mês juntando dados de várias planilhas e sistemas.",
-      "Confirmar consulta, visita ou entrega, mensagem por mensagem.",
-    ],
-    note: "Começamos por um deles. Os outros ficam para depois, um de cada vez, se você quiser.",
+    eyebrow: "Onde cortamos custo",
+    title: "Onde a sua operação perde tempo e dinheiro?",
+    lead: "Não é só serviço de escritório. Olhamos o processo inteiro, do pedido à entrega, e usamos o que resolve: aplicativo, integração entre sistemas, painel, estatística, otimização ou modelos de linguagem.",
+    items: places,
+    note: "Começamos pelo que mais pesa. Os outros ficam para depois, um de cada vez, se você quiser.",
+    cta: { label: "Escolher os dois processos", to: "/processos" },
   },
   howItWorks: {
     eyebrow: "Como funciona",
@@ -47,30 +71,30 @@ export const home: ConsultingHomeCopy = {
     receivesLabel: "Você recebe",
     steps: [
       {
-        when: "30 minutos, por telefone",
+        when: "30 minutos, por vídeo",
         badge: "Grátis",
-        title: "Conversa",
-        body: "Você conta como a empresa funciona hoje. Nós perguntamos onde o serviço emperra, onde se repete e onde depende de uma pessoa só.",
-        receives: "Uma resposta direta: se vale olhar mais de perto e por onde começar. Se não valer, dizemos.",
+        title: "Diagnóstico",
+        body: "Você escolhe o processo que mais pesa e conta como ele funciona hoje, a partir do último caso real. Nós perguntamos quantos casos, quanto tempo leva e quanto custa um erro.",
+        receives: "No mesmo dia, o mapa desse processo em uma página: onde trava, quanto custa por mês e até três pontos onde dá para cortar custo.",
       },
       {
-        when: "Uma semana, na sua empresa",
-        title: "Diagnóstico",
-        body: "Vamos até a empresa e acompanhamos quem faz o serviço, do começo ao fim. Juntos, escolhemos por onde começar: o que ajuda mais e é mais fácil de fazer.",
+        when: "Escopo e preço fechados antes de começar",
+        title: "Análise dos processos",
+        body: "Conferimos o processo com quem faz o serviço e medimos a IA nos seus casos antigos, antes de você depender dela. Quando o processo pede, vamos até a empresa.",
         receives:
-          "Por escrito: o que fazer primeiro, o que depende de você e em quantas etapas dá para fazer, com o prazo e o preço de cada uma.",
+          "Por escrito: o processo de hoje conferido, o processo novo, os riscos, a conta do ganho e um parecer: implantar, testar, aprofundar ou não seguir. Com o prazo e o preço de cada etapa.",
       },
       {
         when: "Em etapas de até duas semanas",
         title: "Construção",
-        body: "Construímos e colocamos para funcionar dentro da sua empresa, junto com a sua equipe. Se o diagnóstico mostrar um trabalho pequeno, uma etapa basta.",
+        body: "Construímos e colocamos para funcionar dentro da sua empresa, junto com a sua equipe. Se a análise mostrar um trabalho pequeno, uma etapa basta.",
         receives: "No fim de cada etapa: o que foi combinado por escrito, funcionando na sua empresa.",
       },
     ],
     larger: {
       when: "Quando o trabalho é maior",
       title: "Nem tudo cabe em duas semanas",
-      body: "O diagnóstico mostra isso antes de você contratar a construção. O trabalho maior vem dividido em etapas, cada uma com entrega, prazo e preço por escrito, e você decide a cada uma se segue.",
+      body: "A análise dos processos mostra isso antes de você contratar a construção. O trabalho maior vem dividido em etapas, cada uma com entrega, prazo e preço por escrito, e você decide a cada uma se segue.",
     },
     followUp: {
       when: "Depois da entrega",
@@ -81,10 +105,10 @@ export const home: ConsultingHomeCopy = {
       // ⏸ null until the product owner decides to show the price on the site.
       claim: {
         value: null,
-        template: "O diagnóstico custa {value}. O preço de cada etapa vem fechado no diagnóstico, antes de você contratar.",
+        template: "A análise dos processos custa {value}. O preço de cada etapa vem fechado na análise, antes de você contratar.",
       },
       fallback:
-        "O preço do diagnóstico você fica sabendo na conversa. O de cada etapa vem fechado no diagnóstico, antes de você contratar.",
+        "O preço da análise dos processos você fica sabendo na conversa, com o escopo fechado. O de cada etapa vem na análise, antes de você contratar.",
     },
   },
   products: {
@@ -126,21 +150,23 @@ export const home: ConsultingHomeCopy = {
   fit: {
     title: "É para a sua empresa?",
     forTitle: "Para quem é",
+    // The form's four signs, one line each (processos.ts has them in full).
     forItems: [
-      "Empresas pequenas e médias em que a equipe gasta horas, toda semana, com serviço repetitivo.",
-      "Quem prefere começar pequeno e ver funcionando antes de investir mais.",
-      "Quem pode nos receber na empresa e liberar algumas horas da equipe para mostrar como o serviço é feito hoje.",
+      "Repete toda semana, ou todo dia: quanto mais casos, mais pesa.",
+      "Ocupa várias pessoas: horas de mais de uma pessoa, ou de alguém caro.",
+      "Erro custa dinheiro: retrabalho, atraso, multa, cliente perdido.",
+      "Vive no improviso: papel, WhatsApp, e-mail, planilha, ou digitado duas vezes.",
     ],
     notForTitle: "Para quem não é",
     notForItems: [
-      "Quem procura só um site, um aplicativo ou uma loja virtual.",
-      "Quem quer o preço de um projeto grande antes de alguém olhar como o serviço é feito.",
+      "Quem procura só um site ou uma loja virtual.",
+      "Quem só tem processos que acontecem menos de uma vez por semana, ou que tomam poucas horas de uma pessoa só.",
       "Quem espera que a IA substitua a equipe inteira.",
     ],
   },
   closing: {
     title: "Vamos conversar?",
-    body: "Você marca pelo WhatsApp e a conversa é por telefone: 30 minutos, sem custo. No fim você sabe se vale olhar mais de perto e por onde começar.",
+    body: "Você marca pelo WhatsApp e a conversa é por vídeo: 30 minutos, sem custo. No mesmo dia você recebe o mapa do processo em uma página. Se quiser adiantar, escolha antes os dois processos que mais pesam.",
     cta: "Marcar a conversa",
   },
 };

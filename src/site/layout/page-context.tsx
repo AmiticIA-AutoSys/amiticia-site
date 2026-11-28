@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MarketId } from "../markets";
 import type { MarketCopy, PageId } from "../copy/types";
-import { copyFor } from "../copy";
+import { copyFor, pageCopyOf } from "../copy";
 import { whatsappHrefFor } from "../whatsapp";
 import { fillReferral } from "../referral";
 
@@ -13,6 +13,8 @@ export interface SitePage {
   copy: MarketCopy;
   /** wa.me link with this page's pre-filled message; every WhatsApp button on the page uses it. */
   whatsappHref: string;
+  /** "(indicação de Magno)" when the page was opened with ?ref=magno; null otherwise, and in a market without it. */
+  referral: string | null;
   /** Label of the mobile sticky bar on this page. */
   stickyCta: string;
 }
@@ -37,13 +39,15 @@ export const SitePageProvider = ({
   }, []);
   const value = useMemo<SitePage>(() => {
     const copy = copyFor(market);
+    const referral = fillReferral(copy.common.referral, ref);
     return {
       market,
       page,
       path,
       copy,
-      whatsappHref: whatsappHrefFor(market, page, fillReferral(copy.common.referral, ref)),
-      stickyCta: copy[page].stickyCta,
+      whatsappHref: whatsappHrefFor(market, page, referral),
+      referral,
+      stickyCta: pageCopyOf(copy, page).stickyCta,
     };
   }, [market, page, path, ref]);
   return <SitePageContext.Provider value={value}>{children}</SitePageContext.Provider>;

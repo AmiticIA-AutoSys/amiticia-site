@@ -108,6 +108,7 @@ Real WaHub screenshots and coded illustrations carry that story; decoration neve
 | CTA band | end of every page: headline + WhatsApp button inside a glowing frame | OriginKit `glow-border` |
 | Grain | hero texture at ~4 % opacity | Cult `texture-overlay` |
 | Hand-drawn arrow | links chat → lead in the WaHub hero (desktop) | Cult `squiggle-arrow` |
+| Process map | Brazilian home hero (consulting first): the one-page map we deliver after the free conversation, drawn as an example (`Mapa do processo · exemplo`). "Hoje": numbered steps on a grey rail, the stalls marked in the warm peach (`22 85% 70%`, the one non-brand colour, never green); "Depois": the same flow on a cyan rail, each step tagged with its tool (read, integration, person, dashboard). No client, money, hours or result. Staged like the chat (stalls, then the new flow, then its tools); reduced motion shows the final state. The chat demo stays on `/wahub` and on the Italian home | own (`HeroProcessMap.tsx`, copy in `copy/br/home.ts`) |
 
 Third-party components live in `src/components/kit/{cult,skiper,originkit}/`, adapted to this
 project (Tailwind v3, `motion/react`, no Next.js APIs). Keep each file's attribution header.

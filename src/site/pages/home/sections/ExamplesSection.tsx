@@ -1,17 +1,20 @@
-import { CalendarCheck, FileCheck2, FileSpreadsheet, Keyboard, MessagesSquare, Receipt, type LucideIcon } from "lucide-react";
+import { ArrowRight, Factory, FileText, Repeat, Route, type LucideIcon } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { ConsultingHomeCopy } from "../../../copy/types";
 import { Eyebrow, Reveal, Section } from "../../../layout/primitives";
+import { secondaryButtonClass } from "../../../layout/blocks";
 import { IconTile } from "./IconTile";
 import { cardClass } from "./recipes";
 
-/** One icon per example, in the order of the copy: type in, check, chase, answer, close the month, confirm. */
-const icons: LucideIcon[] = [Keyboard, FileCheck2, Receipt, MessagesSquare, FileSpreadsheet, CalendarCheck];
+/** One icon per place, in the order of the copy: repeat, read and answer, decide and plan, operate. */
+const icons: LucideIcon[] = [Repeat, FileText, Route, Factory];
 const tones = ["cyan", "violet"] as const;
 
 /**
- * "Onde a IA ajuda": everyday manual jobs a small-business owner recognises, before the method.
- * Many readers do not know what can be automated; the list lets them point at one. The note under
- * it says the work starts with one of them and continues one at a time.
+ * "Onde cortamos custo": the four places where a company loses time and money, with the examples a
+ * small-business owner recognises, before the method. Many readers do not know what can be
+ * automated; the cards let them point at one. The note under them says the work starts with the
+ * heaviest, and the button opens the form that picks two processes (the same four places, in full).
  */
 export const ExamplesSection = ({ copy }: { copy: ConsultingHomeCopy["examples"] }) => (
   <Section id="onde-ajuda" className="border-t border-border/60">
@@ -20,16 +23,23 @@ export const ExamplesSection = ({ copy }: { copy: ConsultingHomeCopy["examples"]
       <h2 className="v2-h2 mt-4">{copy.title}</h2>
       <p className="v2-lead mt-5">{copy.lead}</p>
     </Reveal>
-    <ul className="mt-10 grid gap-4 sm:grid-cols-2 md:mt-14 md:gap-5 lg:grid-cols-3">
+    <ul className="mt-10 grid gap-4 sm:grid-cols-2 md:mt-14 md:gap-5">
       {copy.items.map((item, i) => (
-        <Reveal as="li" key={item} delay={i * 60} className={`flex items-start gap-4 p-5 md:p-6 ${cardClass}`}>
+        <Reveal as="li" key={item.title} delay={i * 60} className={`flex items-start gap-4 p-5 md:p-6 ${cardClass}`}>
           <IconTile icon={icons[i % icons.length]} tone={tones[i % tones.length]} />
-          <p className="pt-1 text-[17px] leading-relaxed text-foreground/90">{item}</p>
+          <div className="min-w-0">
+            <h3 className="text-lg font-bold md:text-xl">{item.title}</h3>
+            <p className="mt-2 text-[17px] leading-relaxed text-muted-foreground">{item.text}</p>
+          </div>
         </Reveal>
       ))}
     </ul>
-    <Reveal>
-      <p className="mt-6 max-w-3xl text-muted-foreground md:mt-8">{copy.note}</p>
+    <Reveal className="mt-6 flex max-w-3xl flex-col items-start gap-5 md:mt-8">
+      <p className="text-muted-foreground">{copy.note}</p>
+      <Link to={copy.cta.to} className={secondaryButtonClass}>
+        {copy.cta.label}
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </Link>
     </Reveal>
   </Section>
 );

@@ -21,7 +21,7 @@ declare global {
   }
 }
 
-export type WhatsAppPlacement = "header" | "menu" | "hero" | "sticky" | "cta" | "card" | "video";
+export type WhatsAppPlacement = "header" | "menu" | "hero" | "sticky" | "cta" | "card" | "video" | "form";
 
 export interface WhatsAppClick {
   market: MarketId;

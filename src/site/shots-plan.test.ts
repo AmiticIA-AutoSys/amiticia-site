@@ -6,7 +6,12 @@ const all = parseShotArgs([]);
 
 describe("npm run shots: arguments", () => {
   it("captures every market, page and device when nothing narrows it", () => {
-    expect(all).toEqual({ market: ["br", "it"], page: ["home", "wahub"], device: ["phone", "desktop"], dryRun: false });
+    expect(all).toEqual({
+      market: ["br", "it"],
+      page: ["home", "wahub", "processos"],
+      device: ["phone", "desktop"],
+      dryRun: false,
+    });
   });
 
   it("narrows by market, page and device, comma-separated", () => {
@@ -26,7 +31,8 @@ describe("npm run shots: plan", () => {
   const plan = shotPlan(all);
 
   it("loads each page once per market and device, giving a top and a full-page image", () => {
-    expect(plan).toHaveLength(8);
+    // Brazil has three pages, Italy two: the form page is Brazilian only.
+    expect(plan).toHaveLength(10);
     expect(shotPlan(parseShotArgs(["--market", "br", "--page", "home"])).map((t) => t.files)).toEqual([
       { top: "br-home-phone-top.png", full: "br-home-phone-full.png" },
       { top: "br-home-desktop-top.png", full: "br-home-desktop-full.png" },
@@ -45,6 +51,12 @@ describe("npm run shots: plan", () => {
     expect([where("br", "wahub").host, where("br", "wahub").path]).toEqual(["amiticia.com.br", "/wahub"]);
     expect([where("it", "home").host, where("it", "home").path]).toEqual(["amiticia.cc", "/it"]);
     expect([where("it", "wahub").host, where("it", "wahub").path]).toEqual(["amiticia.cc", "/it/wahub"]);
+    expect([where("br", "processos").host, where("br", "processos").path]).toEqual(["amiticia.com.br", "/processos"]);
+  });
+
+  it("has no shot of the form page in Italy, which has no such page", () => {
+    expect(plan.filter((t) => t.market === "it").map((t) => t.page)).not.toContain("processos");
+    expect(shotPlan(parseShotArgs(["--market", "it", "--page", "processos"]))).toEqual([]);
   });
 
   it("uses a 390×844 phone and a 1280×900 desktop", () => {

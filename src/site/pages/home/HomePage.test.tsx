@@ -33,7 +33,7 @@ describe("Brazilian home, consulting first", () => {
   it("shows the sections in the agreed order", () => {
     renderHome();
     expect(h2s()).toEqual([
-      "Sua equipe faz algum destes serviços toda semana?",
+      "Onde a sua operação perde tempo e dinheiro?",
       "Você decide a cada passo",
       "O que já construímos",
       "Quem cuida do seu projeto",
@@ -66,10 +66,12 @@ describe("Brazilian home, consulting first", () => {
 
 describe("home hero lead", () => {
   const TITLE = "IA funcionando no seu negócio.";
-  const HIGHLIGHT = "Vamos até a sua empresa";
-  const LEAD = `${HIGHLIGHT}, encontramos o serviço repetitivo que mais toma tempo da sua equipe e colocamos a IA para trabalhar nele.`;
-  const TAGLINE = "A primeira conversa é grátis: 30 minutos, por telefone. Depois, uma semana de diagnóstico diz o que fazer e quanto custa.";
-  const DESCRIPTION = `${LEAD} A primeira conversa é grátis.`;
+  const HIGHLIGHT = "Usamos IA para reduzir custos na sua empresa.";
+  const LEAD = `${HIGHLIGHT} Mapeamos onde a operação perde tempo e dinheiro e redesenhamos o processo com a ferramenta certa para cada passo.`;
+  const TAGLINE =
+    "A primeira conversa é grátis: 30 minutos, por vídeo, sobre o processo que mais pesa, e você recebe o mapa dele no mesmo dia. Depois, a análise dos processos diz o que fazer e quanto custa.";
+  const DESCRIPTION =
+    "Usamos IA para reduzir custos na sua empresa: mapeamos onde a operação perde tempo e dinheiro e redesenhamos o processo. A primeira conversa é grátis.";
 
   const hero = () => screen.getByRole("heading", { level: 1 }).closest("section")!;
 
@@ -90,13 +92,14 @@ describe("home hero lead", () => {
     expect(hero().querySelector("p.v2-lead")!.nextElementSibling!.textContent).toBe(TAGLINE);
   });
 
-  it("offers the WhatsApp button and a link down to how it works", () => {
+  it("offers the WhatsApp button and a link to the form that picks two processes", () => {
     renderHome();
     expect(within(hero()).getByRole("link", { name: /Marcar a conversa/ })).toHaveAttribute(
       "href",
       expect.stringContaining("https://wa.me/"),
     );
-    expect(within(hero()).getByRole("link", { name: "Ver como funciona" })).toHaveAttribute("href", "#como-trabalhamos");
+    expect(within(hero()).getByRole("link", { name: "Escolher os processos" })).toHaveAttribute("href", "/processos");
+    expect(within(hero()).queryByRole("link", { name: "Ver como funciona" })).toBeNull();
   });
 
   it("drops the old lead, the old title and the jargon", () => {
@@ -131,25 +134,43 @@ describe("home hero lead", () => {
 describe("examples of where the work starts", () => {
   const section = () => document.getElementById("onde-ajuda") as HTMLElement;
 
-  it("comes between the hero and how it works, with six examples", () => {
+  it("comes between the hero and how it works, with the form's four places", () => {
     renderHome();
     const hero = screen.getByRole("heading", { level: 1 }).closest("section")!;
     const how = document.getElementById("como-trabalhamos")!;
     expect(hero.compareDocumentPosition(section()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(section().compareDocumentPosition(how) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(section()).getByRole("heading", { level: 2 })).toHaveTextContent("Sua equipe faz algum destes serviços toda semana?");
-    expect(within(section()).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(section()).getByRole("heading", { level: 2 })).toHaveTextContent("Onde a sua operação perde tempo e dinheiro?");
+    expect(within(section()).getAllByRole("listitem")).toHaveLength(4);
   });
 
-  it("tells the reader he does not need to know what AI does", () => {
+  it("tells the reader the work goes beyond office tasks, from repeating to operating", () => {
     renderHome();
-    expect(section()).toHaveTextContent("Você não precisa saber o que a IA faz.");
-    expect(within(section()).getAllByRole("listitem")[0]).toHaveTextContent("Digitar no sistema o que chegou por WhatsApp, e-mail ou PDF.");
+    expect(section()).toHaveTextContent("Não é só serviço de escritório.");
+    const places = within(section()).getAllByRole("listitem");
+    expect(places.map((li) => within(li).getByRole("heading", { level: 3 }).textContent)).toEqual([
+      "Repetir",
+      "Ler e responder",
+      "Decidir e planejar",
+      "Operar",
+    ]);
+    expect(places[0]).toHaveTextContent("Copiar de um sistema para outro, conferir pedido ou nota, juntar planilhas, cobrar retorno.");
+    expect(places[3]).toHaveTextContent("Máquina parada, sobra e refugo, contar o que há no pátio, carga ou entrega errada, medir o que foi feito na obra.");
+  });
+
+  // 28/11: the home and the form are one story; the places are written once and the page shows the same four.
+  it("shows the same four places, word for word, as the form page", () => {
+    expect(brCopy.home.layout === "consulting" && brCopy.home.examples.items).toEqual(brCopy.processos!.places.items);
+  });
+
+  it("ends in a button to the form that picks two processes", () => {
+    renderHome();
+    expect(within(section()).getByRole("link", { name: "Escolher os dois processos" })).toHaveAttribute("href", "/processos");
   });
 
   it("says the work starts with one and the others come one at a time", () => {
     renderHome();
-    expect(section().textContent).toContain("Começamos por um deles. Os outros ficam para depois, um de cada vez, se você quiser.");
+    expect(section().textContent).toContain("Começamos pelo que mais pesa. Os outros ficam para depois, um de cada vez, se você quiser.");
     expect(section().textContent).not.toContain("Não se viu na lista");
   });
 });
@@ -173,25 +194,25 @@ describe("how it works", () => {
   const section = () => document.getElementById("como-trabalhamos") as HTMLElement;
   const steps = () => within(section()).getAllByRole("listitem").filter((li) => li.parentElement?.tagName === "OL");
 
-  it("has three numbered steps: the conversation, the diagnosis, the construction", () => {
+  it("has three numbered steps: the diagnosis, the process analysis, the construction", () => {
     renderHome();
     expect(within(section()).getByRole("heading", { level: 2 })).toHaveTextContent("Você decide a cada passo");
     expect(steps()).toHaveLength(3);
     expect(steps().map((li) => within(li).getByRole("heading", { level: 3 }).textContent)).toEqual([
-      "Conversa",
       "Diagnóstico",
+      "Análise dos processos",
       "Construção",
     ]);
   });
 
-  it("says how long each step takes, and that the conversation is free and by phone", () => {
+  it("says how long each step takes, and that only the diagnosis is free and by video", () => {
     renderHome();
-    const [talk, diagnosis, build] = steps();
-    expect(talk).toHaveTextContent("30 minutos, por telefone");
-    expect(talk).toHaveTextContent("Grátis");
-    expect(diagnosis).toHaveTextContent("Uma semana, na sua empresa");
+    const [diagnosis, analysis, build] = steps();
+    expect(diagnosis).toHaveTextContent("30 minutos, por vídeo");
+    expect(diagnosis).toHaveTextContent("Grátis");
+    expect(analysis).toHaveTextContent("Escopo e preço fechados antes de começar");
     expect(build).toHaveTextContent("Em etapas de até duas semanas");
-    expect(diagnosis).not.toHaveTextContent("Grátis");
+    expect(analysis).not.toHaveTextContent("Grátis");
     expect(build).not.toHaveTextContent("Grátis");
   });
 
@@ -200,7 +221,8 @@ describe("how it works", () => {
     for (const li of steps()) {
       expect(li).toHaveTextContent("Você recebe");
     }
-    expect(steps()[1]).toHaveTextContent("em quantas etapas dá para fazer, com o prazo e o preço de cada uma");
+    expect(steps()[0]).toHaveTextContent("No mesmo dia, o mapa desse processo em uma página");
+    expect(steps()[1]).toHaveTextContent("um parecer: implantar, testar, aprofundar ou não seguir. Com o prazo e o preço de cada etapa.");
     expect(steps()[2]).toHaveTextContent("No fim de cada etapa: o que foi combinado por escrito, funcionando na sua empresa.");
   });
 
@@ -211,15 +233,15 @@ describe("how it works", () => {
     const larger = within(section()).getByRole("heading", { level: 3, name: "Nem tudo cabe em duas semanas" }).closest("div")!;
     expect(section().querySelector("ol")!.compareDocumentPosition(larger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(section()).toHaveTextContent("Quando o trabalho é maior");
-    expect(larger).toHaveTextContent("O diagnóstico mostra isso antes de você contratar a construção. O trabalho maior vem dividido em etapas, cada uma com entrega, prazo e preço por escrito, e você decide a cada uma se segue.");
+    expect(larger).toHaveTextContent("A análise dos processos mostra isso antes de você contratar a construção. O trabalho maior vem dividido em etapas, cada uma com entrega, prazo e preço por escrito, e você decide a cada uma se segue.");
   });
 
   it("uses 'passo' for the three steps and 'etapa' only for the slices of the construction", () => {
     renderHome();
-    const [talk, diagnosis] = steps();
+    const [diagnosis, analysis] = steps();
     expect(within(section()).getByRole("heading", { level: 2 }).textContent).toContain("passo");
-    expect(talk).not.toHaveTextContent(/etapa/i);
-    expect(diagnosis).not.toHaveTextContent(/passo/i);
+    expect(diagnosis).not.toHaveTextContent(/etapa/i);
+    expect(analysis).not.toHaveTextContent(/passo/i);
   });
 
   // 17/11, the product owner: the site stays clean. Contract terms for edge cases (a change of
@@ -243,7 +265,7 @@ describe("how it works", () => {
     renderHome();
     expect(brCopy.home.layout === "consulting" && brCopy.home.howItWorks.price.claim.value).toBeNull();
     expect(section()).toHaveTextContent(
-      "O preço do diagnóstico você fica sabendo na conversa. O de cada etapa vem fechado no diagnóstico, antes de você contratar.",
+      "O preço da análise dos processos você fica sabendo na conversa, com o escopo fechado. O de cada etapa vem na análise, antes de você contratar.",
     );
   });
 });
@@ -426,32 +448,44 @@ describe("who it is for, and who it is not for", () => {
   const list = (title: string) =>
     within(within(section()).getByRole("heading", { level: 3, name: title }).closest("div")!).getAllByRole("listitem");
 
-  it("comes after the proof and lists three of each", () => {
+  it("comes after the proof and lists the form's four signs, then three who it is not for", () => {
     renderHome();
     const about = document.getElementById("quem-somos")!;
     expect(about.compareDocumentPosition(section()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(list("Para quem é")).toHaveLength(3);
+    expect(list("Para quem é")).toHaveLength(4);
     expect(list("Para quem não é")).toHaveLength(3);
   });
 
-  it("names small businesses and the team's time, and turns away a plain site or app", () => {
+  // 28/11: the signs are the form's, one line each, in the form's order and words.
+  it("says who it is for with the form's four signs, one line each", () => {
     renderHome();
-    expect(list("Para quem é")[0]).toHaveTextContent(
-      "Empresas pequenas e médias em que a equipe gasta horas, toda semana, com serviço repetitivo.",
-    );
-    expect(list("Para quem é")[2]).toHaveTextContent("liberar algumas horas da equipe");
-    expect(list("Para quem não é")[1]).toHaveTextContent(
-      "Quem quer o preço de um projeto grande antes de alguém olhar como o serviço é feito.",
-    );
-    expect(list("Para quem não é")[0]).toHaveTextContent("Quem procura só um site, um aplicativo ou uma loja virtual.");
+    expect(list("Para quem é").map((li) => li.textContent)).toEqual([
+      "Repete toda semana, ou todo dia: quanto mais casos, mais pesa.",
+      "Ocupa várias pessoas: horas de mais de uma pessoa, ou de alguém caro.",
+      "Erro custa dinheiro: retrabalho, atraso, multa, cliente perdido.",
+      "Vive no improviso: papel, WhatsApp, e-mail, planilha, ou digitado duas vezes.",
+    ]);
+    const titles = brCopy.processos!.signs.items.map((s) => s.title);
+    list("Para quem é").forEach((li, i) => expect(li.textContent!.startsWith(titles[i])).toBe(true));
+  });
+
+  it("turns away a plain site, what the form says does not fit, and the hope that AI replaces the team", () => {
+    renderHome();
+    expect(list("Para quem não é").map((li) => li.textContent)).toEqual([
+      "Quem procura só um site ou uma loja virtual.",
+      "Quem só tem processos que acontecem menos de uma vez por semana, ou que tomam poucas horas de uma pessoa só.",
+      "Quem espera que a IA substitua a equipe inteira.",
+    ]);
   });
 });
 
 describe("home closing", () => {
-  it("asks for the free conversation on WhatsApp", () => {
+  it("asks for the free conversation on WhatsApp, and points to the two processes to bring", () => {
     renderHome();
     const closing = screen.getByRole("heading", { level: 2, name: "Vamos conversar?" }).parentElement!;
-    expect(closing).toHaveTextContent("Você marca pelo WhatsApp e a conversa é por telefone: 30 minutos, sem custo. No fim você sabe se vale olhar mais de perto e por onde começar.");
+    expect(closing).toHaveTextContent(
+      "Você marca pelo WhatsApp e a conversa é por vídeo: 30 minutos, sem custo. No mesmo dia você recebe o mapa do processo em uma página. Se quiser adiantar, escolha antes os dois processos que mais pesam.",
+    );
     expect(within(closing).getByRole("link", { name: /Marcar a conversa/ })).toHaveAttribute(
       "href",
       expect.stringContaining("https://wa.me/"),
@@ -486,22 +520,57 @@ describe("what the Brazilian home must not say yet", () => {
 });
 
 describe("home hero illustration", () => {
-  it("is hidden from assistive technology, so its demo text is not announced", () => {
+  const brHero = () => screen.getByRole("heading", { level: 1 }).closest("section")!;
+
+  it("is hidden from assistive technology, so its example text is not announced", () => {
     renderHome();
-    const hero = screen.getByRole("heading", { level: 1 }).closest("section")!;
+    const hero = brHero();
     const illustration = hero.querySelector("[data-hero-illustration]");
     expect(illustration).not.toBeNull();
     expect(illustration).toHaveAttribute("aria-hidden", "true");
-    const el = within(hero).getByText("Lead qualificado");
+    const el = within(hero).getByText("Pedido de cliente, do e-mail ao faturamento");
     expect(el.closest('[aria-hidden="true"]')).toBe(illustration);
-    // The only heading in the hero is the h1: the cards' titles are not headings.
+    // The only heading in the hero is the h1: the card's title is not a heading.
     expect(within(hero).getAllByRole("heading").map((h) => h.tagName)).toEqual(["H1"]);
   });
 
-  it("shows only the WaHub flow, not the retired case-briefing flow", () => {
+  it("draws the process map: labelled as an example, with Hoje and Depois", () => {
     renderHome();
-    const hero = screen.getByRole("heading", { level: 1 }).closest("section")!;
-    expect(within(hero).queryByText("Caso organizado")).toBeNull();
+    const map = brHero().querySelector("[data-process-map]") as HTMLElement;
+    expect(map).not.toBeNull();
+    const home = brCopy.home;
+    if (home.layout !== "consulting") throw new Error("the Brazilian home is the consulting layout");
+    const { processMap } = home.hero;
+    expect(within(map).getByText("Mapa do processo · exemplo")).toBeInTheDocument();
+    expect(within(map).getByText("Pedido de cliente, do e-mail ao faturamento")).toBeInTheDocument();
+    expect(within(map).getByText("Hoje")).toBeInTheDocument();
+    expect(within(map).getByText("Depois")).toBeInTheDocument();
+    for (const s of processMap.before.steps) expect(within(map).getByText(s.text)).toBeInTheDocument();
+    for (const s of processMap.after.steps) {
+      expect(within(map).getByText(s.text)).toBeInTheDocument();
+      expect(within(map).getByText(s.tool)).toBeInTheDocument();
+    }
+    // Where it stalls is marked, and the redesigned flow names tools beyond a chatbot.
+    expect(within(map).getByText("trava aqui")).toBeInTheDocument();
+    expect(within(map).getByText("retrabalho")).toBeInTheDocument();
+    for (const tool of ["IA lê o pedido", "Integração", "Pessoa aprova", "Painel"]) {
+      expect(within(map).getByText(tool)).toBeInTheDocument();
+    }
+  });
+
+  it("promises nothing: no money, no hours, no percentage and no client in the map", () => {
+    renderHome();
+    // The card, not the <style> beside it.
+    const text = (brHero().querySelector("[data-process-map] > div") as HTMLElement).textContent!;
+    expect(text).not.toMatch(/R\$|reais|\d+\s*%|\bhoras?\b|\bmin(utos?)?\b|\d{2,}/i);
+  });
+
+  it("does not show the WaHub chat or its lead card", () => {
+    renderHome();
+    const hero = brHero();
+    for (const gone of ["Ricardo", "Lead qualificado", "óculos", "online", "Caso organizado"]) {
+      expect(hero.textContent).not.toContain(gone);
+    }
   });
 });
 
@@ -535,8 +604,28 @@ describe("the Italian home", () => {
     expect(itCopy.home.layout).toBeUndefined();
   });
 
+  it("keeps the WaHub chat under its hero, and no process map", () => {
+    renderSite("/it");
+    const hero = screen.getByRole("heading", { level: 1 }).closest("section")!;
+    const illustration = hero.querySelector("[data-hero-illustration]")!;
+    expect(illustration).toHaveAttribute("aria-hidden", "true");
+    expect(illustration).not.toHaveAttribute("data-process-map");
+    expect(within(hero).getByText("Riccardo")).toBeInTheDocument();
+    expect(within(hero).getByText("Lead qualificato")).toBeInTheDocument();
+    expect(within(hero).getByText("Riccardo Esposito")).toBeInTheDocument();
+    for (const gone of ["Mapa do processo", "Hoje", "Depois", "Pedido de cliente"]) {
+      expect(hero.textContent).not.toContain(gone);
+    }
+  });
+
   it("keeps its hero button pointing at its product", () => {
     renderSite("/it");
     expect(screen.getByRole("link", { name: /Scopri il prodotto/ })).toHaveAttribute("href", "#produtos");
+  });
+
+  it("has no form page and never links to one", () => {
+    expect(itCopy.processos).toBeUndefined();
+    const { container } = renderSite("/it");
+    expect(container.querySelector('a[href*="processos"]')).toBeNull();
   });
 });

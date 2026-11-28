@@ -3,7 +3,7 @@ import { BR_HOST, IT_HOST, brUrl, getAs, itUrl } from "./fixtures";
 
 /** Section headings of the /br copy, in page order, written out by hand (as nginx serves them). */
 const sectionHeadings = [
-  "Sua equipe faz algum destes serviços toda semana?",
+  "Onde a sua operação perde tempo e dinheiro?",
   "Você decide a cada passo",
   "O que já construímos",
   "Quem cuida do seu projeto",
@@ -31,9 +31,9 @@ test.describe("/br home", () => {
     await page.goto(brUrl("/"), { waitUntil: "networkidle" });
     const steps = page.locator("#como-trabalhamos ol > li");
     await expect(steps).toHaveCount(3);
-    await expect(steps.nth(0)).toContainText("30 minutos, por telefone");
+    await expect(steps.nth(0)).toContainText("30 minutos, por vídeo");
     await expect(steps.nth(0)).toContainText("Grátis");
-    await expect(steps.nth(1)).toContainText("Uma semana, na sua empresa");
+    await expect(steps.nth(1)).toContainText("Escopo e preço fechados antes de começar");
     await expect(steps.nth(2)).toContainText("Em etapas de até duas semanas");
     for (let i = 0; i < 3; i++) await expect(steps.nth(i)).toContainText("Você recebe");
     await expect(page.locator("#como-trabalhamos")).toContainText("Nem tudo cabe em duas semanas");
@@ -73,14 +73,18 @@ test.describe("/br home", () => {
     await expect(page.locator("#sob-medida")).toHaveCount(0);
   });
 
-  test("with reduced motion the hero shows the chat's last line and the lead card, and only that flow", async ({ page }) => {
+  test("with reduced motion the hero shows the whole process map, and no chat", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(brUrl("/"), { waitUntil: "networkidle" });
     const art = page.locator("[data-hero-illustration]");
-    await expect(art.getByText("Fazemos sim, Ricardo!", { exact: false })).toBeVisible();
-    await expect(art.getByText("Lead qualificado")).toBeVisible();
-    await expect(art.getByText("Quero entender como funciona a separação", { exact: false })).toHaveCount(0);
-    await expect(art.getByText("Caso organizado")).toHaveCount(0);
+    await expect(art.getByText("Mapa do processo · exemplo")).toBeVisible();
+    await expect(art.getByText("Hoje")).toBeVisible();
+    await expect(art.getByText("trava aqui")).toBeVisible();
+    await expect(art.getByText("Depois")).toBeVisible();
+    await expect(art.getByText("IA lê o pedido")).toBeVisible();
+    await expect(art.getByText("Painel")).toBeVisible();
+    await expect(art.getByText("Lead qualificado")).toHaveCount(0);
+    await expect(art.getByText("Ricardo")).toHaveCount(0);
   });
 
   test("at 360 px nothing overflows and the first screen shows h1, lead and the green button", async ({
@@ -134,10 +138,12 @@ test.describe("raw HTML of the market pages", () => {
 });
 
 test.describe("the hero lead on the Brazilian home", () => {
-  const HIGHLIGHT = "Vamos até a sua empresa";
-  const REST = ", encontramos o serviço repetitivo que mais toma tempo da sua equipe e colocamos a IA para trabalhar nele.";
-  const TAGLINE = "A primeira conversa é grátis: 30 minutos, por telefone. Depois, uma semana de diagnóstico diz o que fazer e quanto custa.";
-  const DESCRIPTION_START = `${HIGHLIGHT}${REST}`;
+  const HIGHLIGHT = "Usamos IA para reduzir custos na sua empresa.";
+  const REST = " Mapeamos onde a operação perde tempo e dinheiro e redesenhamos o processo com a ferramenta certa para cada passo.";
+  const TAGLINE =
+    "A primeira conversa é grátis: 30 minutos, por vídeo, sobre o processo que mais pesa, e você recebe o mapa dele no mesmo dia. Depois, a análise dos processos diz o que fazer e quanto custa.";
+  const DESCRIPTION =
+    "Usamos IA para reduzir custos na sua empresa: mapeamos onde a operação perde tempo e dinheiro e redesenhamos o processo. A primeira conversa é grátis.";
   const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
   test("says what the company does in the lead and in every description tag of the raw HTML", async ({ request, isMobile }) => {
@@ -149,7 +155,7 @@ test.describe("the hero lead on the Brazilian home", () => {
     );
     expect(html).toContain(`>${TAGLINE}</p>`);
     for (const tag of ['name="description"', 'property="og:description"', 'name="twitter:description"']) {
-      expect(html).toContain(`<meta ${tag} content="${DESCRIPTION_START}`);
+      expect(html).toContain(`<meta ${tag} content="${DESCRIPTION}" />`);
     }
   });
 
@@ -169,6 +175,53 @@ test.describe("the hero lead on the Brazilian home", () => {
     await expect(lead).toHaveText(HIGHLIGHT + REST);
     await expect(lead.locator("xpath=following-sibling::*[1]")).toHaveText(TAGLINE);
     await expect(page.locator("footer").getByText("IA funcionando no seu negócio.", { exact: true })).toBeVisible();
+  });
+});
+
+// 28/11: the home and the pre-meeting form are one story: where the operation loses money (the form's four
+// places), then the button to the form, then the free conversation.
+test.describe("from the Brazilian home to the form that picks two processes", () => {
+  const PLACES = ["Repetir", "Ler e responder", "Decidir e planejar", "Operar"];
+
+  test("the prerendered HTML lists the four places with their examples, and the links to /processos", async ({ request, isMobile }) => {
+    test.skip(!isMobile, "HTML is viewport-independent: run once");
+    const html = await (await getAs(request, BR_HOST, "/")).text();
+    const section = html.match(/<section[^>]*id="onde-ajuda"[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect([...section.matchAll(/<h3[^>]*>([^<]*)<\/h3>/g)].map((m) => m[1])).toEqual(PLACES);
+    expect(section).toContain("Copiar de um sistema para outro, conferir pedido ou nota, juntar planilhas, cobrar retorno.");
+    expect(section).toContain("Máquina parada, sobra e refugo, contar o que há no pátio, carga ou entrega errada, medir o que foi feito na obra.");
+    expect(section).toMatch(/<a[^>]*href="\/processos"[^>]*>Escolher os dois processos/);
+    expect(html).toMatch(/<a[^>]*href="\/processos"[^>]*>Escolher os processos/);
+    expect(html).not.toContain("Ver como funciona");
+  });
+
+  test("the hero button opens the form page without a full reload", async ({ page }) => {
+    await page.goto(brUrl("/"), { waitUntil: "networkidle" });
+    await page.evaluate(() => ((window as unknown as { __kept: boolean }).__kept = true));
+    await page.getByRole("link", { name: "Escolher os processos" }).click();
+    await expect(page).toHaveURL(brUrl("/processos"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Antes da conversa: escolha dois processos");
+    expect(await page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept)).toBe(true);
+  });
+
+  test("the button under the four places opens the same page", async ({ page }) => {
+    await page.goto(brUrl("/"), { waitUntil: "networkidle" });
+    const section = page.locator("#onde-ajuda");
+    await section.scrollIntoViewIfNeeded();
+    await section.getByRole("link", { name: "Escolher os dois processos" }).click();
+    await expect(page).toHaveURL(brUrl("/processos"));
+  });
+
+  test("who it is for lists the four signs, and the way down to how it works stays in the menu", async ({ page, isMobile }) => {
+    await page.goto(brUrl("/"), { waitUntil: "networkidle" });
+    await expect(page.locator("#para-quem-e li")).toHaveCount(7);
+    await expect(page.locator("#para-quem-e")).toContainText("Vive no improviso: papel, WhatsApp, e-mail, planilha, ou digitado duas vezes.");
+    if (isMobile) {
+      await page.getByRole("button", { name: "Abrir menu" }).click();
+      await expect(page.getByRole("dialog").getByRole("link", { name: "Como trabalhamos" })).toHaveAttribute("href", "/#como-trabalhamos");
+    } else {
+      await expect(page.getByRole("banner").getByRole("link", { name: "Como trabalhamos" })).toHaveAttribute("href", "/#como-trabalhamos");
+    }
   });
 });
 
@@ -320,6 +373,7 @@ test.describe("the diagnosis step of how it works", () => {
   test('reads "Diagnóstico" on the Brazilian pages, never "Diagnóstico Rápido"', async ({ request }) => {
     const home = await (await getAs(request, BR_HOST, "/")).text();
     expect(home).toMatch(/<h3[^>]*>Diagnóstico<\/h3>/);
+    expect(home).toMatch(/<h3[^>]*>Análise dos processos<\/h3>/);
     for (const path of ["/", "/wahub"]) {
       expect(await (await getAs(request, BR_HOST, path)).text()).not.toContain("Diagnóstico Rápido");
     }
