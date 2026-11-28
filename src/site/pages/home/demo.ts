@@ -4,29 +4,12 @@ import { forMarket, type MarketId } from "../../markets";
 /**
  * Labels drawn inside the home illustrations. They are visuals, not page copy: the demo tenant
  * and contacts are 100 % fictitious and match the WaHub page and share images.
+ *
+ * Only the Italian home draws the WaHub chat under its hero (Ottica Lumen, Naples; customer
+ * Riccardo Esposito). The Brazilian home draws a process map instead, from its own copy
+ * (copy/br/home.ts, `hero.processMap`); its chat demo lives on /wahub (pages/wahub/demo.ts).
  */
-const brWahubDemo = {
-  contact: "Ricardo",
-  status: "online",
-  chat: [
-    { sender: "them", text: "Oi! Vocês fazem óculos de grau com filtro de luz azul?", time: "10:42" },
-    { sender: "me", text: "Fazemos sim, Ricardo! É para usar no computador?", time: "10:42" },
-  ] satisfies ChatMessage[],
-  lead: {
-    title: "Lead qualificado",
-    name: "Ricardo Almeida",
-    fields: [
-      ["Interesse", "óculos de grau"],
-      ["Lentes", "filtro de luz azul"],
-    ],
-    from: "Novo",
-    to: "Qualificado",
-    handoff: "Vendedor assume",
-  },
-};
-
-/** Same scene in the Italian demo world (Ottica Lumen, Naples; customer Riccardo Esposito). */
-const itWahubDemo: typeof brWahubDemo = {
+const itWahubDemo = {
   contact: "Riccardo",
   status: "online",
   chat: [
@@ -46,8 +29,7 @@ const itWahubDemo: typeof brWahubDemo = {
   },
 };
 
-export const wahubDemoFor = (market: MarketId) =>
-  forMarket({ br: brWahubDemo, it: itWahubDemo }, market, "WaHub home demo");
+export const wahubDemoFor = (market: MarketId) => forMarket({ it: itWahubDemo }, market, "WaHub home demo");
 
 /** The Saiu no DOU search drawn on the home card: invented organ, dates and titles, Brazil only. */
 export const saiuNoDouDemo = {

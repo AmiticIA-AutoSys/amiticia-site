@@ -73,14 +73,18 @@ test.describe("/br home", () => {
     await expect(page.locator("#sob-medida")).toHaveCount(0);
   });
 
-  test("with reduced motion the hero shows the chat's last line and the lead card, and only that flow", async ({ page }) => {
+  test("with reduced motion the hero shows the whole process map, and no chat", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(brUrl("/"), { waitUntil: "networkidle" });
     const art = page.locator("[data-hero-illustration]");
-    await expect(art.getByText("Fazemos sim, Ricardo!", { exact: false })).toBeVisible();
-    await expect(art.getByText("Lead qualificado")).toBeVisible();
-    await expect(art.getByText("Quero entender como funciona a separação", { exact: false })).toHaveCount(0);
-    await expect(art.getByText("Caso organizado")).toHaveCount(0);
+    await expect(art.getByText("Mapa do processo · exemplo")).toBeVisible();
+    await expect(art.getByText("Hoje")).toBeVisible();
+    await expect(art.getByText("trava aqui")).toBeVisible();
+    await expect(art.getByText("Depois")).toBeVisible();
+    await expect(art.getByText("IA lê o pedido")).toBeVisible();
+    await expect(art.getByText("Painel")).toBeVisible();
+    await expect(art.getByText("Lead qualificado")).toHaveCount(0);
+    await expect(art.getByText("Ricardo")).toHaveCount(0);
   });
 
   test("at 360 px nothing overflows and the first screen shows h1, lead and the green button", async ({

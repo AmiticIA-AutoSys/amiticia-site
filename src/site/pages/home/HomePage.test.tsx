@@ -520,22 +520,57 @@ describe("what the Brazilian home must not say yet", () => {
 });
 
 describe("home hero illustration", () => {
-  it("is hidden from assistive technology, so its demo text is not announced", () => {
+  const brHero = () => screen.getByRole("heading", { level: 1 }).closest("section")!;
+
+  it("is hidden from assistive technology, so its example text is not announced", () => {
     renderHome();
-    const hero = screen.getByRole("heading", { level: 1 }).closest("section")!;
+    const hero = brHero();
     const illustration = hero.querySelector("[data-hero-illustration]");
     expect(illustration).not.toBeNull();
     expect(illustration).toHaveAttribute("aria-hidden", "true");
-    const el = within(hero).getByText("Lead qualificado");
+    const el = within(hero).getByText("Pedido de cliente, do e-mail ao faturamento");
     expect(el.closest('[aria-hidden="true"]')).toBe(illustration);
-    // The only heading in the hero is the h1: the cards' titles are not headings.
+    // The only heading in the hero is the h1: the card's title is not a heading.
     expect(within(hero).getAllByRole("heading").map((h) => h.tagName)).toEqual(["H1"]);
   });
 
-  it("shows only the WaHub flow, not the retired case-briefing flow", () => {
+  it("draws the process map: labelled as an example, with Hoje and Depois", () => {
     renderHome();
-    const hero = screen.getByRole("heading", { level: 1 }).closest("section")!;
-    expect(within(hero).queryByText("Caso organizado")).toBeNull();
+    const map = brHero().querySelector("[data-process-map]") as HTMLElement;
+    expect(map).not.toBeNull();
+    const home = brCopy.home;
+    if (home.layout !== "consulting") throw new Error("the Brazilian home is the consulting layout");
+    const { processMap } = home.hero;
+    expect(within(map).getByText("Mapa do processo · exemplo")).toBeInTheDocument();
+    expect(within(map).getByText("Pedido de cliente, do e-mail ao faturamento")).toBeInTheDocument();
+    expect(within(map).getByText("Hoje")).toBeInTheDocument();
+    expect(within(map).getByText("Depois")).toBeInTheDocument();
+    for (const s of processMap.before.steps) expect(within(map).getByText(s.text)).toBeInTheDocument();
+    for (const s of processMap.after.steps) {
+      expect(within(map).getByText(s.text)).toBeInTheDocument();
+      expect(within(map).getByText(s.tool)).toBeInTheDocument();
+    }
+    // Where it stalls is marked, and the redesigned flow names tools beyond a chatbot.
+    expect(within(map).getByText("trava aqui")).toBeInTheDocument();
+    expect(within(map).getByText("retrabalho")).toBeInTheDocument();
+    for (const tool of ["IA lê o pedido", "Integração", "Pessoa aprova", "Painel"]) {
+      expect(within(map).getByText(tool)).toBeInTheDocument();
+    }
+  });
+
+  it("promises nothing: no money, no hours, no percentage and no client in the map", () => {
+    renderHome();
+    // The card, not the <style> beside it.
+    const text = (brHero().querySelector("[data-process-map] > div") as HTMLElement).textContent!;
+    expect(text).not.toMatch(/R\$|reais|\d+\s*%|\bhoras?\b|\bmin(utos?)?\b|\d{2,}/i);
+  });
+
+  it("does not show the WaHub chat or its lead card", () => {
+    renderHome();
+    const hero = brHero();
+    for (const gone of ["Ricardo", "Lead qualificado", "óculos", "online", "Caso organizado"]) {
+      expect(hero.textContent).not.toContain(gone);
+    }
   });
 });
 
@@ -567,6 +602,20 @@ describe("the Italian home", () => {
       "H2 Iniziamo?",
     ]);
     expect(itCopy.home.layout).toBeUndefined();
+  });
+
+  it("keeps the WaHub chat under its hero, and no process map", () => {
+    renderSite("/it");
+    const hero = screen.getByRole("heading", { level: 1 }).closest("section")!;
+    const illustration = hero.querySelector("[data-hero-illustration]")!;
+    expect(illustration).toHaveAttribute("aria-hidden", "true");
+    expect(illustration).not.toHaveAttribute("data-process-map");
+    expect(within(hero).getByText("Riccardo")).toBeInTheDocument();
+    expect(within(hero).getByText("Lead qualificato")).toBeInTheDocument();
+    expect(within(hero).getByText("Riccardo Esposito")).toBeInTheDocument();
+    for (const gone of ["Mapa do processo", "Hoje", "Depois", "Pedido de cliente"]) {
+      expect(hero.textContent).not.toContain(gone);
+    }
   });
 
   it("keeps its hero button pointing at its product", () => {

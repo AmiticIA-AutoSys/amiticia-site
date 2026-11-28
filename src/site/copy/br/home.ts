@@ -29,6 +29,32 @@ export const home: ConsultingHomeCopy = {
     primaryCta: "Marcar a conversa",
     secondaryCta: "Escolher os processos",
     secondaryHref: "/processos",
+    // 28/11: the picture under the hero is the map we deliver after the free conversation, drawn as an
+    // example (no client, no money, no hours, no result); the WaHub chat lives on /wahub. The four tools
+    // in "Depois" are four kinds of the same range, so the picture does not read as a chatbot.
+    processMap: {
+      label: "Mapa do processo · exemplo",
+      title: "Pedido de cliente, do e-mail ao faturamento",
+      before: {
+        label: "Hoje",
+        steps: [
+          { text: "Pedido chega por e-mail ou WhatsApp" },
+          { text: "Alguém digita no sistema" },
+          { text: "Conferido à mão com a planilha", mark: "trava aqui" },
+          { text: "Volta para o cliente com erro", mark: "retrabalho" },
+          { text: "Faturado" },
+        ],
+      },
+      after: {
+        label: "Depois",
+        steps: [
+          { text: "O pedido é lido e organizado", tool: "IA lê o pedido", kind: "read" },
+          { text: "Entra no sistema sem digitar", tool: "Integração", kind: "integration" },
+          { text: "Só o que foge da regra passa por gente", tool: "Pessoa aprova", kind: "person" },
+          { text: "Faturado, com o andamento à vista", tool: "Painel", kind: "dashboard" },
+        ],
+      },
+    },
   },
   examples: {
     eyebrow: "Onde cortamos custo",

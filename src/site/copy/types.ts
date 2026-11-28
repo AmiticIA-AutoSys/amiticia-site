@@ -79,6 +79,30 @@ export interface HomeHeroCopy {
   secondaryHref?: string;
 }
 
+/** Kind of tool a step of the "Depois" column is done with: picks the icon beside its tag. */
+export type ProcessMapToolKind = "read" | "integration" | "person" | "dashboard";
+
+/**
+ * The example drawn in the Brazilian hero: the one-page map delivered after the free conversation,
+ * before (where the work stalls) and after (each step with the tool that does it). An illustration,
+ * labelled as an example: no client, no money, no hours, no result.
+ */
+export interface ProcessMapCopy {
+  /** "Mapa do processo · exemplo". */
+  label: string;
+  /** The example process. */
+  title: string;
+  before: {
+    label: string;
+    /** `mark` set: a tag beside the step saying where the process stalls. */
+    steps: Array<{ text: string; mark?: string }>;
+  };
+  after: {
+    label: string;
+    steps: Array<{ text: string; tool: string; kind: ProcessMapToolKind }>;
+  };
+}
+
 export interface HomeProductsCopy {
   title: string;
   /** Set: one paragraph under the title. */
@@ -156,7 +180,8 @@ export interface ConsultingHomeCopy {
   meta: MetaCopy;
   whatsappMessage: string;
   stickyCta: string;
-  hero: HomeHeroCopy;
+  /** The picture under the hero is the process map (`processMap`), not the WaHub chat the product home keeps. */
+  hero: HomeHeroCopy & { processMap: ProcessMapCopy };
   /**
    * The places where a company loses time and money, before the method: each with a title and the
    * examples a reader may recognise. `note` says the work starts with the heaviest; `cta` opens the
