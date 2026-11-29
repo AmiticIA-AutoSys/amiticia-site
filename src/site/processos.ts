@@ -43,7 +43,7 @@ type FormCopy = ProcessosCopy["form"];
 /**
  * One block per process the visitor named or described, a blank line between blocks:
  *   Processo 1: orçamento de obra
- *   Casos por mês: 120
+ *   Vezes por mês: 120
  * Empty fields are left out; a process with numbers but no name is called "(sem nome)". Empty when
  * nothing was typed.
  */

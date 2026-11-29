@@ -34,9 +34,9 @@ test.describe("/br home", () => {
     await expect(steps.nth(0)).toContainText("30 minutos, por vídeo");
     await expect(steps.nth(0)).toContainText("Grátis");
     await expect(steps.nth(1)).toContainText("Escopo e preço fechados antes de começar");
-    await expect(steps.nth(2)).toContainText("Em etapas de até duas semanas");
+    await expect(steps.nth(2)).toContainText("Em etapas");
     for (let i = 0; i < 3; i++) await expect(steps.nth(i)).toContainText("Você recebe");
-    await expect(page.locator("#como-trabalhamos")).toContainText("Nem tudo cabe em duas semanas");
+    await expect(page.locator("#como-trabalhamos")).not.toContainText("duas semanas");
     await expect(page.locator("#como-trabalhamos")).toContainText("Acompanhamento mensal");
   });
 
@@ -80,11 +80,49 @@ test.describe("/br home", () => {
     await expect(art.getByText("Mapa do processo · exemplo")).toBeVisible();
     await expect(art.getByText("Hoje")).toBeVisible();
     await expect(art.getByText("trava aqui")).toBeVisible();
+    await expect(art.getByText("retrabalho")).toBeVisible();
+    await expect(art.getByText("espera")).toHaveCount(2);
     await expect(art.getByText("Depois")).toBeVisible();
     await expect(art.getByText("IA lê o pedido")).toBeVisible();
     await expect(art.getByText("Painel")).toBeVisible();
     await expect(art.getByText("Lead qualificado")).toHaveCount(0);
     await expect(art.getByText("Ricardo")).toHaveCount(0);
+  });
+
+  // The map is a value stream map: on a desktop it sits beside the h1 with the two flows side by side,
+  // on a phone the flows stack, and neither makes the page scroll sideways.
+  test("the process map sits beside the hero on a desktop and stacks on a phone, with no sideways scroll", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "sizes set below; run once");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const boxes = async () => {
+      const [h1, map, hoje, depois] = await Promise.all([
+        page.getByRole("heading", { level: 1 }).boundingBox(),
+        page.locator("[data-process-map]").boundingBox(),
+        page.locator("[data-process-map]").getByText("Hoje", { exact: true }).boundingBox(),
+        page.locator("[data-process-map]").getByText("Depois", { exact: true }).boundingBox(),
+      ]);
+      return { h1: h1!, map: map!, hoje: hoje!, depois: depois! };
+    };
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(brUrl("/"), { waitUntil: "networkidle" });
+    let b = await boxes();
+    expect(b.map.x).toBeGreaterThanOrEqual(b.h1.x + b.h1.width - 1);
+    expect(b.depois.x).toBeGreaterThan(b.hoje.x + 100);
+    expect(Math.abs(b.depois.y - b.hoje.y)).toBeLessThanOrEqual(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(brUrl("/"), { waitUntil: "networkidle" });
+    b = await boxes();
+    expect(b.depois.y).toBeGreaterThan(b.hoje.y + 300);
+    expect(Math.abs(b.depois.x - b.hoje.x)).toBeLessThanOrEqual(2);
+    expect(b.map.x).toBeGreaterThanOrEqual(0);
+    expect(b.map.x + b.map.width).toBeLessThanOrEqual(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
   test("at 360 px nothing overflows and the first screen shows h1, lead and the green button", async ({

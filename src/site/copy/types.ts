@@ -84,8 +84,10 @@ export type ProcessMapToolKind = "read" | "integration" | "person" | "dashboard"
 
 /**
  * The example drawn in the Brazilian hero: the one-page map delivered after the free conversation,
- * before (where the work stalls) and after (each step with the tool that does it). An illustration,
- * labelled as an example: no client, no money, no hours, no result.
+ * drawn as a value stream map (Lean): "Hoje" is the flow as it runs, with the queues where work waits,
+ * the step that stalls and the rework loop; "Depois" is the redesigned flow, each step with the tool
+ * that does it; and under each flow the timeline ladder (waiting against working). An illustration,
+ * labelled as an example: no client, no money, no hours, no result, and no number on the ladder.
  */
 export interface ProcessMapCopy {
   /** "Mapa do processo · exemplo". */
@@ -94,13 +96,24 @@ export interface ProcessMapCopy {
   title: string;
   before: {
     label: string;
-    /** `mark` set: a tag beside the step saying where the process stalls. */
-    steps: Array<{ text: string; mark?: string }>;
+    steps: Array<{
+      text: string;
+      /** Set: where the process stalls; the kaizen burst on this step says it. */
+      stall?: string;
+      /** Set: this step sends work back. Its tag says `label`, and a loop arrow runs back to the step at index `to`. */
+      rework?: { label: string; to: number };
+      /** Set: work waits after this step (an inventory triangle between it and the next). */
+      queue?: boolean;
+    }>;
   };
   after: {
     label: string;
-    steps: Array<{ text: string; tool: string; kind: ProcessMapToolKind }>;
+    steps: Array<{ text: string; tool: string; kind: ProcessMapToolKind; queue?: boolean }>;
   };
+  /** Label of the inventory triangle ("fila"). */
+  queue: string;
+  /** The two kinds of segment of the timeline ladder under each flow ("espera", "trabalho"). */
+  ladder: { wait: string; work: string };
 }
 
 export interface HomeProductsCopy {
@@ -202,8 +215,8 @@ export interface ConsultingHomeCopy {
     /** Label of the "what you receive" box in each step. */
     receivesLabel: string;
     steps: ConsultingStep[];
-    /** What happens when the job does not fit one stage: the card right after the steps. */
-    larger: { when: string; title: string; body: string };
+    /** Set: what happens when the job does not fit one stage, as a card right after the steps. Brazil does not say it. */
+    larger?: { when: string; title: string; body: string };
     /** What stays running after the delivery: the monthly follow-up. */
     followUp: { when: string; title: string; body: string };
     /**

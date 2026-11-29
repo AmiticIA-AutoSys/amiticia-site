@@ -22,8 +22,8 @@ const NoteCard = ({ note, icon, tone, className }: { note: Note; icon: LucideIco
 /**
  * "Como funciona" of the consulting home: numbered steps joined by the brand line (the same ring
  * and line as the product home's "Como trabalhamos"), each with its duration and what the client
- * receives; then what happens when the job is bigger than one stage, the monthly follow-up and the
- * price line. Takes the anchor the header's
+ * receives; then, where the copy has it, what happens when the job is bigger than one stage, the
+ * monthly follow-up and the price line. Takes the anchor the header's
  * "Como trabalhamos" link already points at.
  */
 export const HowItWorksSection = ({ copy }: { copy: ConsultingHomeCopy["howItWorks"] }) => {
@@ -90,8 +90,13 @@ export const HowItWorksSection = ({ copy }: { copy: ConsultingHomeCopy["howItWor
         ))}
       </ol>
 
-      <NoteCard note={copy.larger} icon={Layers} tone="cyan" className="mt-10 md:mt-14" />
-      <NoteCard note={copy.followUp} icon={Repeat} tone="violet" className="mt-4 md:mt-5" />
+      {copy.larger && <NoteCard note={copy.larger} icon={Layers} tone="cyan" className="mt-10 md:mt-14" />}
+      <NoteCard
+        note={copy.followUp}
+        icon={Repeat}
+        tone="violet"
+        className={copy.larger ? "mt-4 md:mt-5" : "mt-10 md:mt-14"}
+      />
 
       <Reveal>
         <p className="mt-6 text-muted-foreground md:mt-8">{price}</p>

@@ -28,13 +28,13 @@ const filled = (): FormValues => ({
 // Written out by hand: the text we receive is what the form page exists for.
 const TEXT = [
   "Processo 1: orçamento de obra",
-  "Casos por mês: 120",
+  "Vezes por mês: 120",
   "Pessoas e minutos: 3 pessoas, 40 min",
   "Voltam: 1 em cada 10",
   "Último erro: R$ 4 mil",
   "",
   "Processo 2: programação de entregas",
-  "Casos por mês: 300",
+  "Vezes por mês: 300",
 ].join("\n");
 
 describe("the text of the two processes", () => {
@@ -54,7 +54,7 @@ describe("the text of the two processes", () => {
 
   it("calls a process with numbers but no name '(sem nome)'", () => {
     const values = { ...emptyValues(), "p1-casos": "120" };
-    expect(processesText(values, form)).toBe("Processo 1: (sem nome)\nCasos por mês: 120");
+    expect(processesText(values, form)).toBe("Processo 1: (sem nome)\nVezes por mês: 120");
   });
 
   it("keeps a process that has only a name as a single line", () => {
