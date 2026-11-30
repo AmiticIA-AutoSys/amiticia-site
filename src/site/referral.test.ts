@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fillReferral, sanitizeRef } from "./referral";
+import { cleanRef, fillReferral, sanitizeRef } from "./referral";
 
 describe("sanitizeRef", () => {
   it("lowercases, then capitalises the first letter", () => {
@@ -21,6 +21,15 @@ describe("sanitizeRef", () => {
 
   it("cuts at 24 characters", () => {
     expect(sanitizeRef("a".repeat(40))).toBe("A" + "a".repeat(23));
+  });
+});
+
+describe("cleanRef", () => {
+  it("is what the address bar held, reduced to a-z, 0-9 and hyphen, in lowercase: what the form posts as ref", () => {
+    expect(cleanRef("Magno")).toBe("magno");
+    expect(cleanRef("<b>ana-maria</b>")).toBe("bana-mariab");
+    expect(cleanRef("a".repeat(40))).toBe("a".repeat(24));
+    expect(cleanRef(null)).toBe("");
   });
 });
 

@@ -1,14 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { brCopy } from "./copy/br";
 import {
-  CONTACT_EMAIL,
+  ENDPOINT,
+  buildPayload,
   emptyValues,
+  errorKeyFor,
   fieldId,
-  processesMailtoHref,
+  firstInvalid,
+  invalidFieldFor,
+  looksLikeContact,
   processesMessage,
   processesText,
   processesWhatsappHref,
   sanitizeValues,
+  sendProcessos,
+  validate,
   type FormValues,
 } from "./processos";
 
@@ -25,6 +31,14 @@ const filled = (): FormValues => ({
   "p2-casos": "300",
 });
 
+const person = (): FormValues => ({
+  ...filled(),
+  nome: "Maria Souza",
+  empresa: "Construtora Alfa",
+  contato: "(31) 98888-7777",
+  observacao: "O orçamento é o que mais pesa.",
+});
+
 // Written out by hand: the text we receive is what the form page exists for.
 const TEXT = [
   "Processo 1: orçamento de obra",
@@ -36,6 +50,184 @@ const TEXT = [
   "Processo 2: programação de entregas",
   "Vezes por mês: 300",
 ].join("\n");
+
+describe("what is posted", () => {
+  it("names the visitor, the company and the contact, and renames the numbers as the receiver has them", () => {
+    expect(buildPayload(person(), "magno")).toEqual({
+      nome: "Maria Souza",
+      empresa: "Construtora Alfa",
+      contato: "(31) 98888-7777",
+      processos: [
+        { nome: "orçamento de obra", vezes: "120", pessoas: "3 pessoas, 40 min", retrabalho: "1 em cada 10", erro: "R$ 4 mil" },
+        { nome: "programação de entregas", vezes: "300", pessoas: "", retrabalho: "", erro: "" },
+      ],
+      observacao: "O orçamento é o que mais pesa.",
+      ref: "magno",
+      website: "",
+    });
+  });
+
+  it("trims every text, and leaves out the second process when nobody wrote in it", () => {
+    const values = { ...emptyValues(), nome: "  Ana ", "p1-nome": " estoque ", "p1-erro": "  ", "p2-nome": " \t" };
+    const payload = buildPayload(values);
+    expect(payload.nome).toBe("Ana");
+    expect(payload.processos).toEqual([{ nome: "estoque", vezes: "", pessoas: "", retrabalho: "", erro: "" }]);
+  });
+
+  it("keeps a second process that has numbers but no name, so the receiver (and validate) can see it", () => {
+    const values = { ...emptyValues(), "p1-nome": "a", "p2-casos": "5" };
+    expect(buildPayload(values).processos).toHaveLength(2);
+  });
+
+  it("carries the honeypot's value as it is, and an empty ref by default", () => {
+    const payload = buildPayload(emptyValues(), undefined, "http://spam");
+    expect(payload.website).toBe("http://spam");
+    expect(payload.ref).toBe("");
+  });
+});
+
+describe("what stops a send", () => {
+  it("asks for the name, the company, a way to answer and the first process's name", () => {
+    expect(validate(emptyValues())).toEqual({ nome: "nome", empresa: "empresa", contato: "contato", "p1-nome": "process" });
+  });
+
+  it("lets a complete form go, the second process being optional", () => {
+    expect(validate({ ...person(), "p2-nome": "", "p2-casos": "" })).toEqual({});
+    expect(validate(person())).toEqual({});
+  });
+
+  it("asks for the second process's name once anything else of it is filled", () => {
+    expect(validate({ ...person(), "p2-nome": "  ", "p2-erro": "R$ 1 mil" })).toEqual({ "p2-nome": "process" });
+  });
+
+  it("treats blanks as empty", () => {
+    expect(Object.keys(validate({ ...person(), nome: "   ", empresa: "\t" }))).toEqual(["nome", "empresa"]);
+  });
+
+  it("takes an e-mail or a phone, not a word", () => {
+    for (const ok of ["ana@empresa.com.br", "(31) 98888-7777", "31988887777", "+55 31 9888-7777", "8888-7777"]) {
+      expect(looksLikeContact(ok), ok).toBe(true);
+    }
+    for (const bad of ["", "ana", "ana@", "123", "meu whatsapp"]) expect(looksLikeContact(bad), bad).toBe(false);
+  });
+
+  // The receiver's own rule: an e-mail, or a phone made only of digits, spaces, "+", brackets, dots and
+  // hyphens, with 8 to 15 digits. A contact it would turn down is caught here, with a friendly message.
+  it("holds the receiver's rule for a phone: 8 to 15 digits, nothing but phone characters", () => {
+    expect(looksLikeContact("1234567")).toBe(false);
+    expect(looksLikeContact("12345678")).toBe(true);
+    expect(looksLikeContact("+55 (31) 98888-7777")).toBe(true);
+    expect(looksLikeContact("123456789012345")).toBe(true);
+    expect(looksLikeContact("1234567890123456")).toBe(false);
+    expect(looksLikeContact("31 98888-7777 Maria")).toBe(false);
+    expect(looksLikeContact("31 98888-7777 / 3333-4444")).toBe(false);
+    expect(looksLikeContact("55+31988887777")).toBe(false);
+  });
+
+  it("holds the receiver's rule for an e-mail: one @, a dot and two letters after it, no spaces or separators", () => {
+    expect(looksLikeContact("ana@empresa.com")).toBe(true);
+    expect(looksLikeContact("ana@empresa.c")).toBe(false);
+    expect(looksLikeContact("ana@empresa")).toBe(false);
+    expect(looksLikeContact("ana maria@empresa.com")).toBe(false);
+    expect(looksLikeContact("ana@empresa.com, bia@empresa.com")).toBe(false);
+    expect(looksLikeContact("<ana@empresa.com>")).toBe(false);
+  });
+
+  it("names the first wrong input in the order the page shows them", () => {
+    expect(firstInvalid({ "p1-nome": "x", contato: "x" })).toBe("contato");
+    expect(firstInvalid({ "p2-nome": "x" })).toBe("p2-nome");
+    expect(firstInvalid({})).toBeUndefined();
+  });
+});
+
+describe("which input a 400 names", () => {
+  it("reads the top-level fields", () => {
+    for (const f of ["nome", "empresa", "contato", "observacao"]) expect(invalidFieldFor(f)).toBe(f);
+    expect(invalidFieldFor(" Contato ")).toBe("contato");
+  });
+
+  it("reads a process's field loosely: brackets, dots, a bare list", () => {
+    expect(invalidFieldFor("processos[0].nome")).toBe("p1-nome");
+    expect(invalidFieldFor("processos[1].erro")).toBe("p2-erro");
+    expect(invalidFieldFor("processos.0.vezes")).toBe("p1-casos");
+    expect(invalidFieldFor("processos.1.retrabalho")).toBe("p2-volta");
+    expect(invalidFieldFor("processos")).toBe("p1-nome");
+    expect(invalidFieldFor("processos[7].pessoas")).toBe("p2-pessoas");
+  });
+
+  it("reads what the receiver sends: the process's position, then its field", () => {
+    expect(invalidFieldFor("processos.0.nome")).toBe("p1-nome");
+    expect(invalidFieldFor("processos.1.nome")).toBe("p2-nome");
+    expect(invalidFieldFor("processos.1.erro")).toBe("p2-erro");
+    expect(invalidFieldFor("processos.0.pessoas")).toBe("p1-pessoas");
+    expect(invalidFieldFor("processos.1")).toBe("p2-nome");
+  });
+
+  it("names nothing for a field the form does not have", () => {
+    expect(invalidFieldFor("website")).toBeNull();
+    expect(invalidFieldFor("ref")).toBeNull();
+    expect(invalidFieldFor(undefined)).toBeNull();
+    expect(invalidFieldFor(42)).toBeNull();
+  });
+
+  it("gives a name its own message and a number the plain one", () => {
+    expect(errorKeyFor("contato")).toBe("contato");
+    expect(errorKeyFor("p2-nome")).toBe("process");
+    expect(errorKeyFor("p1-casos")).toBe("field");
+  });
+});
+
+describe("sending", () => {
+  const payload = buildPayload(person(), "magno");
+  const reply = (status: number, body: unknown) => vi.fn().mockResolvedValue(new Response(typeof body === "string" ? body : JSON.stringify(body), { status }));
+
+  it("posts the JSON to /api/processos and is sent only on 200 with ok:true", async () => {
+    const fetchMock = reply(200, { ok: true });
+    expect(await sendProcessos(payload, fetchMock)).toEqual({ kind: "ok" });
+    expect(ENDPOINT).toBe("/api/processos");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/processos");
+    expect(init.method).toBe("POST");
+    expect(init.headers).toEqual({ "Content-Type": "application/json" });
+    expect(JSON.parse(init.body)).toEqual(payload);
+  });
+
+  it("answers 400 with the field the receiver named", async () => {
+    expect(await sendProcessos(payload, reply(400, { ok: false, error: "contato" }))).toEqual({ kind: "invalid", field: "contato" });
+    expect(await sendProcessos(payload, reply(400, { ok: false, error: "website" }))).toEqual({ kind: "invalid", field: null });
+    expect(await sendProcessos(payload, reply(400, "<html>"))).toEqual({ kind: "invalid", field: null });
+  });
+
+  it("answers a 400 for the body or the ref as unavailable: nothing the visitor typed is to blame", async () => {
+    expect(await sendProcessos(payload, reply(400, { ok: false, error: "body" }))).toEqual({ kind: "unavailable" });
+    expect(await sendProcessos(payload, reply(400, { ok: false, error: "ref" }))).toEqual({ kind: "unavailable" });
+  });
+
+  it("answers a 400 for a process by position with that process's input", async () => {
+    expect(await sendProcessos(payload, reply(400, { ok: false, error: "processos.1.nome" }))).toEqual({ kind: "invalid", field: "p2-nome" });
+  });
+
+  it("answers 429 as too many", async () => {
+    expect(await sendProcessos(payload, reply(429, { ok: false }))).toEqual({ kind: "tooMany" });
+  });
+
+  it("answers 502, any other status and a refused connection as unavailable", async () => {
+    expect(await sendProcessos(payload, reply(502, { ok: false }))).toEqual({ kind: "unavailable" });
+    expect(await sendProcessos(payload, reply(500, ""))).toEqual({ kind: "unavailable" });
+    expect(await sendProcessos(payload, vi.fn().mockRejectedValue(new TypeError("Failed to fetch")))).toEqual({ kind: "unavailable" });
+  });
+
+  it("never takes a 200 that is not the receiver's ok for a send", async () => {
+    expect(await sendProcessos(payload, reply(200, "<!doctype html><title>site</title>"))).toEqual({ kind: "unavailable" });
+    expect(await sendProcessos(payload, reply(200, { ok: false }))).toEqual({ kind: "unavailable" });
+    expect(await sendProcessos(payload, reply(200, { ok: "true" }))).toEqual({ kind: "unavailable" });
+  });
+
+  it("gives up when nothing answers in time", async () => {
+    const hang = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_, reject) => init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))));
+    expect(await sendProcessos(payload, hang as unknown as typeof fetch, 10)).toEqual({ kind: "unavailable" });
+  });
+});
 
 describe("the text of the two processes", () => {
   it("writes one block per process, a line per answer, and a blank line between the blocks", () => {
@@ -65,76 +257,64 @@ describe("the text of the two processes", () => {
     expect(processesText(emptyValues(), form)).toBe("");
     expect(processesMessage(emptyValues(), form)).toBe("");
   });
+});
 
-  it("opens the message with the greeting, a blank line, then the text", () => {
+describe("the WhatsApp message, when the post failed", () => {
+  it("opens with the greeting, a blank line, then the text", () => {
     expect(processesMessage(filled(), form)).toBe(`Olá! Os processos para a nossa conversa:\n\n${TEXT}`);
   });
 
-  it("names the partner who sent the visitor on a last line of its own, and only with something typed", () => {
-    expect(processesMessage(filled(), form, "(indicação de Magno)")).toBe(
-      `Olá! Os processos para a nossa conversa:\n\n${TEXT}\n\n(indicação de Magno)`,
+  it("adds 'Algo mais' and then who wrote, so nothing the post would have carried is lost", () => {
+    expect(processesMessage(person(), form)).toBe(
+      `Olá! Os processos para a nossa conversa:\n\n${TEXT}\n\nAlgo mais: O orçamento é o que mais pesa.\n\nNome: Maria Souza\nEmpresa: Construtora Alfa\nContato: (31) 98888-7777`,
     );
+  });
+
+  it("leaves out the lines of what is empty", () => {
+    const values = { ...filled(), empresa: "Alfa" };
+    expect(processesMessage(values, form)).toBe(`Olá! Os processos para a nossa conversa:\n\n${TEXT}\n\nEmpresa: Alfa`);
+  });
+
+  it("names the partner who sent the visitor on a last line of its own, and only with something typed", () => {
+    expect(processesMessage(person(), form, "(indicação de Magno)").endsWith("Contato: (31) 98888-7777\n\n(indicação de Magno)")).toBe(true);
     expect(processesMessage(emptyValues(), form, "(indicação de Magno)")).toBe("");
   });
-});
 
-describe("the WhatsApp link", () => {
-  const message = "Olá! Os processos para a nossa conversa:\n\nProcesso 1: Estoque & compras";
-
-  it("pre-fills the message, percent-encoded, on the company's number", () => {
+  it("is a wa.me link to the company's number, percent-encoded, and the bare chat while empty", () => {
+    const message = "Olá! Os processos para a nossa conversa:\n\nProcesso 1: Estoque & compras";
     expect(processesWhatsappHref("553198121645", message)).toBe(
       "https://wa.me/553198121645?text=Ol%C3%A1!%20Os%20processos%20para%20a%20nossa%20conversa%3A%0A%0AProcesso%201%3A%20Estoque%20%26%20compras",
     );
-  });
-
-  it("is the bare chat link while there is no message", () => {
     expect(processesWhatsappHref("553198121645", "")).toBe("https://wa.me/553198121645");
   });
 });
 
-describe("the e-mail link", () => {
-  const message = "Olá! Os processos para a nossa conversa:\n\nProcesso 1: Estoque & compras";
-
-  it("writes to the company's address, with the subject and the same body, percent-encoded", () => {
-    expect(CONTACT_EMAIL).toBe("contato@amiticia.com.br");
-    expect(processesMailtoHref(CONTACT_EMAIL, form.message.emailSubject, message)).toBe(
-      "mailto:contato@amiticia.com.br?subject=Processos%20para%20a%20conversa&body=Ol%C3%A1!%20Os%20processos%20para%20a%20nossa%20conversa%3A%0D%0A%0D%0AProcesso%201%3A%20Estoque%20%26%20compras",
-    );
-  });
-
-  it("decodes back to the WhatsApp text, line breaks being CRLF as RFC 6068 asks", () => {
-    const body = new URL(processesMailtoHref(CONTACT_EMAIL, "x", processesMessage(filled(), form))).search
-      .match(/body=(.*)$/)![1];
-    expect(decodeURIComponent(body).replace(/\r\n/g, "\n")).toBe(processesMessage(filled(), form));
-  });
-
-  it("carries a '+' and an '&' as text, never as syntax", () => {
-    const href = processesMailtoHref(CONTACT_EMAIL, "a & b", "1 + 1 & 2");
-    expect(href).toBe("mailto:contato@amiticia.com.br?subject=a%20%26%20b&body=1%20%2B%201%20%26%202");
-  });
-
-  it("has a subject and no body while there is no message", () => {
-    expect(processesMailtoHref(CONTACT_EMAIL, form.message.emailSubject, "")).toBe(
-      "mailto:contato@amiticia.com.br?subject=Processos%20para%20a%20conversa",
-    );
-  });
-});
-
 describe("what comes back from the browser's storage", () => {
-  it("keeps the saved text of the ten fields", () => {
-    const saved = filled();
+  it("keeps the saved text of all fourteen fields", () => {
+    const saved = person();
     expect(sanitizeValues(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
   });
 
+  it("reads a draft saved before the visitor's own fields existed", () => {
+    const old = { "p1-nome": "orçamento", "p2-casos": "300" };
+    expect(sanitizeValues(old)).toEqual({ ...emptyValues(), "p1-nome": "orçamento", "p2-casos": "300" });
+  });
+
   it("drops unknown keys and anything that is not text, so a stale or edited store cannot break the form", () => {
-    const values = sanitizeValues({ "p1-nome": "ok", "p1-casos": 120, "p3-nome": "x", __proto__: { "p2-nome": "y" } });
+    const values = sanitizeValues({ "p1-nome": "ok", "p1-casos": 120, "p3-nome": "x", website: "spam", __proto__: { "p2-nome": "y" } });
     expect(values).toEqual({ ...emptyValues(), "p1-nome": "ok" });
     expect(sanitizeValues(null)).toEqual(emptyValues());
     expect(sanitizeValues("texto")).toEqual(emptyValues());
   });
 
+  it("cuts a saved text to what the receiver takes, 500 characters", () => {
+    const values = sanitizeValues({ observacao: "x".repeat(900), "p1-nome": "y".repeat(500) });
+    expect(values.observacao).toHaveLength(500);
+    expect(values["p1-nome"]).toHaveLength(500);
+  });
+
   it("names the inputs after the process and the field", () => {
     expect(fieldId(2, "erro")).toBe("p2-erro");
-    expect(Object.keys(emptyValues())).toHaveLength(10);
+    expect(Object.keys(emptyValues())).toHaveLength(14);
   });
 });

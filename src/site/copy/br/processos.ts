@@ -1,10 +1,10 @@
 import type { ProcessosCopy, TitledItem } from "../types";
 
-// The page the visitor reaches from "Onde a sua operação perde tempo e dinheiro?" on the home: the
-// pre-meeting form (business/material/escolha-dos-processos.html, 28/11) moved onto the site, so the
-// site and the form tell one story. The text is the form's, word for word; what changed is only what
-// the move forced: a second way to send (e-mail), and a last line for a visitor who has not talked to
-// us yet. The four places are also what the home shows, so they are written once, here.
+// The page the visitor reaches from "Onde a sua operação perde tempo e dinheiro?" on the home, and the
+// one we send by WhatsApp after the free conversation is booked. It says what to do (two steps),
+// gives a short guide to read (the guide's text is the pre-meeting form's, word for word, 28/11) and
+// ends in one form with one send button. The four places are also what the home shows, so they are
+// written once, here.
 
 /** The four places to look for a costly process: the home shows them under "Onde cortamos custo". */
 export const places: TitledItem[] = [
@@ -50,20 +50,29 @@ export const processos: ProcessosCopy = {
     title: "Antes da conversa: escolha dois processos",
     lead: "A conversa é de 30 minutos, por vídeo, sobre um processo. Traga dois candidatos. Nos primeiros cinco minutos escolhemos o mais pesado e mapeamos só ele; o outro fica para uma segunda conversa.",
   },
+  steps: {
+    items: [
+      { title: "Escolha dois processos", hint: "o guia abaixo ajuda" },
+      { title: "Preencha e toque em Enviar", hint: "uns 10 minutos" },
+    ],
+    jump: "Ir para o formulário",
+  },
+  guide: {
+    label: "Guia",
+    title: "Como escolher os dois processos",
+    note: "Só para ler: nada para preencher aqui. O formulário vem logo depois.",
+  },
   signs: {
-    eyebrow: "Um bom candidato",
     title: "Sinais de um processo que custa caro",
     items: signs,
     rule: noFit,
   },
   places: {
-    eyebrow: "Onde costuma estar",
     title: "Quatro lugares para procurar",
     items: places,
     hint: "Não sabe qual escolher? Pense no que mais toma tempo da equipe toda semana, ou no que mais dá retrabalho.",
   },
   numbers: {
-    eyebrow: "Para cada processo",
     title: "Quatro números, mesmo que de cabeça",
     items: [
       "Quantas vezes por mês, e no mês de pico.",
@@ -74,10 +83,28 @@ export const processos: ProcessosCopy = {
     hint: "No dia, deixe aberto na tela o último exemplo real desse processo: o pedido, a planilha, a conversa ou a nota. E, se der, chame o responsável por ele.",
   },
   form: {
-    eyebrow: "Se quiser adiantar",
-    title: "Anote aqui e envie para nós",
-    lead: "Ao tocar em Enviar, o WhatsApp ou o seu e-mail abre com o texto pronto para a AmiticIA. Assim chegamos à conversa já com os seus números.",
+    title: "Seus dois processos",
+    lead: "Os campos com * são obrigatórios. Os números podem ser de cabeça; o que não souber, deixe em branco.",
+    personLegend: "Você",
+    people: [
+      { key: "nome", label: "Seu nome", placeholder: "Ex.: Maria Souza", messageLabel: "Nome", autoComplete: "name" },
+      {
+        key: "empresa",
+        label: "Empresa",
+        placeholder: "Ex.: Construtora Alfa",
+        messageLabel: "Empresa",
+        autoComplete: "organization",
+      },
+      {
+        key: "contato",
+        label: "WhatsApp ou e-mail",
+        placeholder: "Onde podemos responder",
+        messageLabel: "Contato",
+        autoComplete: "on",
+      },
+    ],
     legend: "Processo {n}",
+    optional: "(opcional)",
     fields: [
       { key: "nome", label: "Nome curto", placeholders: ["Ex.: orçamento de obra", "Ex.: programação de entregas"] },
       {
@@ -106,22 +133,41 @@ export const processos: ProcessosCopy = {
         messageLabel: "Último erro",
       },
     ],
-    sendWhatsapp: "Enviar pelo WhatsApp",
-    sendEmail: "Enviar por e-mail",
-    copy: "Copiar o texto",
-    fallbackLabel: "Texto para copiar",
-    status: {
-      needName: "Preencha pelo menos o nome de um processo.",
-      openingWhatsapp: "Abrindo o WhatsApp. Se não abrir, use Copiar o texto.",
-      openingEmail: "Abrindo o seu e-mail. Se não abrir, use Copiar o texto.",
-      copied: "Copiado. Cole na conversa do WhatsApp.",
-      selectAndCopy: "Selecione o texto abaixo e copie.",
+    more: { label: "Algo mais?", placeholder: "Se quiser nos contar mais alguma coisa, escreva aqui." },
+    send: "Enviar para a AmiticIA",
+    sending: "Enviando…",
+    after: "Chega para a nossa equipe; respondemos pelo WhatsApp.",
+    errors: {
+      nome: "Diga o seu nome.",
+      empresa: "Diga o nome da empresa.",
+      contato: "Informe um e-mail ou um WhatsApp com DDD, para respondermos.",
+      process: "Dê um nome ao processo.",
+      observacao: "Este texto não foi aceito. Encurte e tente de novo.",
+      field: "Confira este campo.",
+      generic: "Não conseguimos aceitar o que foi escrito. Confira os campos e tente de novo.",
+      summary: "Confira os campos marcados.",
+    },
+    failure: {
+      unavailable:
+        "Não conseguimos enviar agora. O que você escreveu continua aqui. Tente de novo em instantes ou envie pelo WhatsApp.",
+      tooMany: "Muitos envios seguidos. Espere um minuto e tente de novo, ou envie pelo WhatsApp.",
+      sendWhatsapp: "Enviar pelo WhatsApp",
+    },
+    done: {
+      title: "Recebido, {nome}. Até a conversa.",
+      body: "O que você escreveu já está com a nossa equipe. Nos primeiros cinco minutos da conversa escolhemos o processo mais pesado e mapeamos só ele; o mapa chega no mesmo dia.",
+      sent: "O que recebemos",
+      change: "Quer mudar alguma coisa? Fale com a gente pelo {whatsapp}.",
+      changeLink: "WhatsApp",
     },
     message: {
       greeting: "Olá! Os processos para a nossa conversa:",
       process: "Processo {n}",
       noName: "(sem nome)",
-      emailSubject: "Processos para a conversa",
+      name: "Nome",
+      company: "Empresa",
+      contact: "Contato",
+      more: "Algo mais",
     },
   },
   receives: {

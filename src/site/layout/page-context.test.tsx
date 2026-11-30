@@ -35,6 +35,17 @@ describe("?ref= attribution", () => {
     expect(renderAt("br", "?ref=!!!")).not.toContain("indica");
   });
 
+  it("hands the cleaned partner to the pages that post it", () => {
+    window.history.replaceState(null, "", "/processos?ref=Ma%20gno!");
+    const Ref = () => <p>{`[${useSitePage().ref}]`}</p>;
+    render(
+      <SitePageProvider market="br" page="processos">
+        <Ref />
+      </SitePageProvider>,
+    );
+    expect(screen.getByText("[magno]")).toBeInTheDocument();
+  });
+
   it("leaves the Italian link unchanged", () => {
     expect(renderAt("it", "?ref=magno")).not.toContain("Magno");
   });
