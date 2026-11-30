@@ -18,16 +18,26 @@ export const ENDPOINT = "/api/processos";
 export const PROCESS_COUNT = 2;
 /** The receiver refuses any single text longer than this (UTF-16 units, as an input's maxLength counts). */
 export const MAX_FIELD = 500;
+/** What `?nome=` and `?empresa=` may pre-fill: a name, not a paragraph. */
+export const MAX_PREFILL = 80;
 export const FIELD_KEYS: ProcessFieldKey[] = ["nome", "casos", "pessoas", "volta", "erro"];
-export const PERSON_KEYS: PersonFieldKey[] = ["nome", "empresa", "contato"];
+export const PERSON_KEYS: PersonFieldKey[] = ["nome", "empresa"];
 
-/** The value of each field, keyed as the inputs are: "nome", "empresa", "contato", "observacao", "p1-nome", "p2-erro". */
+/** How the visitor wants to be answered. */
+export type Channel = "whatsapp" | "email";
+export const CHANNELS: Channel[] = ["whatsapp", "email"];
+
+/**
+ * The value of each field, keyed as the inputs are: "nome", "empresa", "observacao", "p1-nome", "p2-erro";
+ * the contact is three keys: "canal" (the channel), "whatsapp" (as masked) and "email", so switching
+ * channel loses nothing. The one contact input has the id "contato".
+ */
 export type FormValues = Record<string, string>;
 
 export const fieldId = (process: number, key: ProcessFieldKey): string => `p${process}-${key}`;
 
 export const emptyValues = (): FormValues => {
-  const values: FormValues = { nome: "", empresa: "", contato: "", observacao: "" };
+  const values: FormValues = { nome: "", empresa: "", canal: "whatsapp", whatsapp: "", email: "", observacao: "" };
   for (let n = 1; n <= PROCESS_COUNT; n++) for (const key of FIELD_KEYS) values[fieldId(n, key)] = "";
   return values;
 };
@@ -40,6 +50,35 @@ export const sanitizeValues = (raw: unknown): FormValues => {
       const v = Object.prototype.hasOwnProperty.call(raw, id) ? (raw as Record<string, unknown>)[id] : undefined;
       if (typeof v === "string") values[id] = v.slice(0, MAX_FIELD);
     }
+  }
+  if (!CHANNELS.includes(values["canal"] as Channel)) values["canal"] = "whatsapp";
+  return values;
+};
+
+/**
+ * What a link may pre-fill: `?nome=` and `?empresa=`, each trimmed, stripped of control characters and cut to
+ * 80 characters. Plain text only (the form shows it in an input; nothing reads it as markup).
+ */
+export const prefillFromSearch = (search: string): Partial<Record<"nome" | "empresa", string>> => {
+  const params = new URLSearchParams(search);
+  const found: Partial<Record<"nome" | "empresa", string>> = {};
+  for (const key of PERSON_KEYS) {
+    const value = (params.get(key) ?? "").replace(/\p{Cc}/gu, " ").trim().slice(0, MAX_PREFILL).trim();
+    if (value) found[key] = value;
+  }
+  return found;
+};
+
+/**
+ * What the form starts with: empty, plus what the link pre-fills, plus what the visitor had typed: a saved
+ * text wins over the link's, field by field, and the saved channel wins.
+ */
+export const initialValues = (search: string, stored: unknown): FormValues => {
+  const values = { ...emptyValues(), ...prefillFromSearch(search) };
+  if (stored === null || stored === undefined) return values;
+  const draft = sanitizeValues(stored);
+  for (const id of Object.keys(values)) {
+    if (draft[id] !== "" || id === "canal") values[id] = draft[id];
   }
   return values;
 };
@@ -94,7 +133,7 @@ export const buildPayload = (values: FormValues, ref = "", website = ""): Proces
   return {
     nome: text(values, "nome"),
     empresa: text(values, "empresa"),
-    contato: text(values, "contato"),
+    contato: contactToSend(values),
     processos,
     observacao: text(values, "observacao"),
     ref,
@@ -102,42 +141,78 @@ export const buildPayload = (values: FormValues, ref = "", website = ""): Proces
   };
 };
 
+/* ---------- The contact: WhatsApp or e-mail ---------- */
+
+/** The channel the visitor picked. */
+export const channelOf = (values: FormValues): Channel => (values["canal"] === "email" ? "email" : "whatsapp");
+
+/**
+ * The digits of a Brazilian number as typed: whatever the visitor or the browser's autofill wrote, with a
+ * leading country code 55 dropped when the number is too long to be without it.
+ */
+export const whatsappDigits = (input: string): string => {
+  const digits = input.replace(/\D/g, "");
+  return digits.length > 11 && digits.startsWith("55") ? digits.slice(2, 13) : digits.slice(0, 11);
+};
+
+/** The live mask: "(31) 99999-9999" for 11 digits, "(31) 9999-9999" for 10, shorter while typing, "" when empty. */
+export const maskWhatsapp = (input: string): string => {
+  const digits = whatsappDigits(input);
+  if (!digits) return "";
+  const area = digits.slice(0, 2);
+  const rest = digits.slice(2);
+  if (digits.length <= 2) return `(${area}`;
+  const cut = digits.length === 11 ? 5 : 4;
+  return `(${area}) ${rest.slice(0, cut)}${rest.length > cut ? `-${rest.slice(cut)}` : ""}`;
+};
+
+/** Ten digits (a landline) or eleven (a mobile), area code included. */
+export const isWhatsapp = (input: string): boolean => {
+  const length = whatsappDigits(input).length;
+  return length === 10 || length === 11;
+};
+
+// The shape the receiver accepts, so an address it would turn down is caught here, kindly.
+const EMAIL = /^[^\s@<>,;"']+@[^\s@<>,;"']+\.[^\s@<>,;"']{2,}$/;
+export const isEmail = (input: string): boolean => EMAIL.test(input.trim());
+
+/** What we post as `contato`: the digits with 55 in front, or the e-mail address. */
+export const contactToSend = (values: FormValues): string => {
+  if (channelOf(values) === "email") return text(values, "email");
+  const digits = whatsappDigits(values["whatsapp"] ?? "");
+  return digits ? `55${digits}` : "";
+};
+
+/** The contact as the visitor sees it (the number masked), for the WhatsApp fallback's text. */
+export const contactShown = (values: FormValues): string =>
+  channelOf(values) === "email" ? text(values, "email") : maskWhatsapp(values["whatsapp"] ?? "");
+
 /* ---------- What is checked before it is sent ---------- */
 
 /** Which message of `copy.errors` stands under a field. */
-export type ErrorKey = "nome" | "empresa" | "contato" | "process" | "observacao" | "field";
+export type ErrorKey = "nome" | "empresa" | "whatsapp" | "email" | "process" | "observacao" | "field";
 /** The inputs marked wrong: the input's id, and the message it gets. */
 export type FieldErrors = Record<string, ErrorKey>;
 
-// The same two shapes the receiver accepts, so a contact it would refuse is caught here, kindly.
-const EMAIL = /^[^\s@<>,;"']+@[^\s@<>,;"']+\.[^\s@<>,;"']{2,}$/;
-const PHONE = /^\+?[\d\s().-]+$/;
-
-/** An e-mail, or a phone number (digits, spaces, "+", brackets, dots, hyphens) with 8 to 15 digits. */
-export const looksLikeContact = (contact: string): boolean => {
-  if (EMAIL.test(contact)) return true;
-  if (!PHONE.test(contact)) return false;
-  const digits = contact.replace(/\D/g, "").length;
-  return digits >= 8 && digits <= 15;
-};
-
 /**
- * What stops a send, by input id: the visitor's name, company and contact, the first process's name,
- * and the second process's name once anything else of it is filled. Empty when the form can go.
+ * What stops a send, by input id: the first process's name (and the second's once anything else of it is
+ * filled), the visitor's name, company and contact. Empty when the form can go.
  */
 export const validate = (values: FormValues): FieldErrors => {
   const errors: FieldErrors = {};
-  if (!text(values, "nome")) errors["nome"] = "nome";
-  if (!text(values, "empresa")) errors["empresa"] = "empresa";
-  if (!looksLikeContact(text(values, "contato"))) errors["contato"] = "contato";
   if (!text(values, fieldId(1, "nome"))) errors[fieldId(1, "nome")] = "process";
   if (!text(values, fieldId(2, "nome")) && hasAnswers(values, 2)) errors[fieldId(2, "nome")] = "process";
+  if (!text(values, "nome")) errors["nome"] = "nome";
+  if (!text(values, "empresa")) errors["empresa"] = "empresa";
+  if (channelOf(values) === "email" ? !isEmail(values["email"] ?? "") : !isWhatsapp(values["whatsapp"] ?? "")) {
+    errors["contato"] = channelOf(values);
+  }
   return errors;
 };
 
 /** The first input with an error, in the order the page shows them. */
 export const firstInvalid = (errors: Record<string, unknown>): string | undefined =>
-  ["nome", "empresa", "contato", fieldId(1, "nome"), fieldId(2, "nome")].find((id) => id in errors);
+  [fieldId(1, "nome"), fieldId(2, "nome"), "nome", "empresa", "contato"].find((id) => id in errors);
 
 /* ---------- Sending ---------- */
 
@@ -174,12 +249,14 @@ export const invalidFieldFor = (error: unknown): string | null => {
 };
 
 /** The message a field the receiver rejected gets: its own where we have one, "Confira este campo." for a number. */
-export const errorKeyFor = (id: string): ErrorKey =>
-  id === "nome" || id === "empresa" || id === "contato" || id === "observacao"
-    ? id
-    : id.endsWith("-nome")
-      ? "process"
-      : "field";
+export const errorKeyFor = (id: string, channel: Channel = "whatsapp"): ErrorKey =>
+  id === "contato"
+    ? channel
+    : id === "nome" || id === "empresa" || id === "observacao"
+      ? id
+      : id.endsWith("-nome")
+        ? "process"
+        : "field";
 
 const TIMEOUT_MS = 20_000;
 
@@ -257,8 +334,11 @@ export const processesMessage = (values: FormValues, copy: FormCopy, referral: s
   const blocks = [copy.message.greeting, processes];
   const more = text(values, "observacao");
   if (more) blocks.push(`${copy.message.more}: ${more}`);
-  const who = copy.people
-    .map((field) => ({ label: field.messageLabel, value: text(values, field.key) }))
+  const who = [
+    { label: copy.message.name, value: text(values, "nome") },
+    { label: copy.message.company, value: text(values, "empresa") },
+    { label: copy.message.contact, value: contactShown(values) },
+  ]
     .filter((line) => line.value)
     .map((line) => `${line.label}: ${line.value}`);
   if (who.length) blocks.push(who.join("\n"));

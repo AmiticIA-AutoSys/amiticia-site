@@ -4,7 +4,7 @@ import { Container, Eyebrow, Reveal, Section } from "../../layout/primitives";
 import { secondaryButtonClass } from "../../layout/blocks";
 import { useSitePage } from "../../layout/page-context";
 import { CONTACT_EMAIL } from "../../processos";
-import { brandBorder, cardClass, labelClass } from "../home/sections/recipes";
+import { cardClass, labelClass } from "../home/sections/recipes";
 import { ProcessosForm } from "./ProcessosForm";
 import { linkClass, withLinks } from "./links";
 
@@ -62,42 +62,10 @@ const Entries = ({ items, rule }: { items: { title: string; text: string }[]; ru
 );
 
 /**
- * The four numbers, drawn as the data box that hangs under a process box in a value stream map: one
- * row per number, its key in the left cell and, on the right, the blank the visitor fills in the form
- * below (hidden on a phone, where the row needs the whole width for its question). The form's process
- * cards use the same box, so what is read here is what is filled there.
+ * The reading material: signs and places, on a quiet band with a "Guia" tag, so a visitor can tell it
+ * from the form below. Nothing in it is filled in or sent.
  */
-const NumbersBox = ({ copy }: { copy: ProcessosCopy["numbers"] }) => (
-  <>
-    <h3 className="text-lg font-bold md:text-xl">{copy.title}</h3>
-    <ol className={`mt-4 max-w-3xl overflow-hidden rounded-[20px] shadow-[var(--hairline)] ${brandBorder}`}>
-      {copy.items.map((item, i) => (
-        <li
-          key={item}
-          className="grid grid-cols-[56px_minmax(0,1fr)] border-t border-border first:border-t-0 sm:grid-cols-[56px_minmax(0,1fr)_132px]"
-        >
-          <span
-            aria-hidden="true"
-            className="flex items-center justify-center border-r border-border bg-surface-raised text-base font-extrabold tabular-nums text-brand-cyan"
-          >
-            {i + 1}
-          </span>
-          <p className="self-center px-4 py-3 text-[16px] leading-relaxed text-foreground/90 md:px-5 md:py-4">{item}</p>
-          <span aria-hidden="true" className="hidden items-end border-l border-border px-4 pb-4 sm:flex">
-            <span className="block w-full border-b border-dashed border-subtle-foreground/60" />
-          </span>
-        </li>
-      ))}
-    </ol>
-    <p className="mt-4 max-w-3xl text-[15px] text-muted-foreground">{copy.hint}</p>
-  </>
-);
-
-/**
- * The reading material: signs, places and numbers, on a quiet band with a "Guia" tag, so a visitor
- * can tell it from the form below. Nothing in it is filled in or sent.
- */
-const GuideSection = ({ guide, signs, places, numbers }: Pick<ProcessosCopy, "guide" | "signs" | "places" | "numbers">) => (
+const GuideSection = ({ guide, signs, places }: Pick<ProcessosCopy, "guide" | "signs" | "places">) => (
   <section aria-labelledby="guia-titulo" className="border-y border-border/60 bg-surface/40 py-12 md:py-16">
     <Container>
       <Reveal className="max-w-3xl">
@@ -108,7 +76,6 @@ const GuideSection = ({ guide, signs, places, numbers }: Pick<ProcessosCopy, "gu
         <h2 id="guia-titulo" className="v2-h3 mt-4">
           {guide.title}
         </h2>
-        <p className="mt-1.5 text-[15px] text-muted-foreground">{guide.note}</p>
       </Reveal>
       <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-14">
         <Reveal>
@@ -120,9 +87,6 @@ const GuideSection = ({ guide, signs, places, numbers }: Pick<ProcessosCopy, "gu
           <h3 className="text-lg font-bold md:text-xl">{places.title}</h3>
           <Entries items={places.items} rule="border-brand-violet/40" />
           <p className="mt-4 text-[15px] text-muted-foreground">{places.hint}</p>
-        </Reveal>
-        <Reveal className="lg:col-span-2">
-          <NumbersBox copy={numbers} />
         </Reveal>
       </div>
     </Container>
@@ -148,7 +112,7 @@ export const ProcessosPage = () => {
   return (
     <>
       <Hero copy={c.hero} steps={c.steps} />
-      <GuideSection guide={c.guide} signs={c.signs} places={c.places} numbers={c.numbers} />
+      <GuideSection guide={c.guide} signs={c.signs} places={c.places} />
       <ProcessosForm copy={c.form} />
       <ReceivesSection copy={c.receives} />
       <Container className="pb-20 md:pb-28">

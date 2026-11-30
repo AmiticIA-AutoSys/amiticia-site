@@ -10,7 +10,7 @@ Traefik on the Hostinger VPS.
 - **Two domains, one image.** Each market owns a domain (registry: `src/site/markets.ts`, `origin` and
   `basePath`). **Brazil = `amiticia.com.br`, no prefix**: `/`, `/wahub`, `/processos` (the pre-meeting
   "choose two processes" page: a guide and one form; Brazil only, `Market.pages`: Italy answers `/it/processos` as any missing page).
-  The form posts `{nome, empresa, contato, processos[], observacao, ref, website}` as JSON to `/api/processos` on the same origin and
+  The form (processes first, then "Você"; `?nome=` and `?empresa=` pre-fill it) posts `{nome, empresa, contato, processos[], observacao, ref, website}` as JSON to `/api/processos` on the same origin (`contato` is the WhatsApp as digits with 55 in front, or the e-mail) and
   accepts only `200 {"ok":true}` as sent; any other answer shows the WhatsApp fallback (`src/site/processos.ts`). **Italy =
   `amiticia.cc/it`**: `/it`, `/it/wahub` (later `/en`). `/k` stays on `.cc` only. A product not sold in
   a market would still get its path there, as a noindex "not available" page (no route needs it today), so

@@ -123,8 +123,6 @@ test.describe("language switcher", () => {
   const cases: Array<[string, string, string, string]> = [
     [BR_HOST, "/wahub", "Italiano", `${CC}/it/wahub`],
     [BR_HOST, "/", "Italiano", `${CC}/it`],
-    // The form page is Brazilian only: Italy's link goes to its home.
-    [BR_HOST, "/processos", "Italiano", `${CC}/it`],
     [IT_HOST, "/it/wahub", "Português", `${BR}/wahub`],
     [IT_HOST, "/it", "Português", `${BR}/`],
   ];

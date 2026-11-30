@@ -13,17 +13,20 @@ import {
   PROCESS_COUNT,
   STORAGE_KEY,
   buildPayload,
+  channelOf,
   emptyValues,
   errorKeyFor,
   firstInvalid,
+  initialValues,
+  maskWhatsapp,
   processesMessage,
   processesWhatsappHref,
-  sanitizeValues,
   sendProcessos,
   validate,
+  type Channel,
   type FormValues,
 } from "../../processos";
-import { FieldGroup, Honeypot, ProcessBox, TextField } from "./FormFields";
+import { ContactField, FieldGroup, Honeypot, ProcessBox, TextField } from "./FormFields";
 import { linkClass, withLinks } from "./links";
 
 type Phase = "editing" | "sending" | "sent";
@@ -61,7 +64,8 @@ const Glow = () => (
  * The form: one card, one send button. Everything typed is kept in localStorage as the visitor types
  * and posted to /api/processos on send; the card is replaced by a confirmation once the receiver says
  * ok, and by a calm notice with a WhatsApp button when it cannot be reached. The prerendered page is
- * the empty form; what was saved comes back after mount, so the server HTML and the first client render match.
+ * the empty form; after mount it takes what the link pre-fills (`?nome=`, `?empresa=`) and what was
+ * saved (which wins), so the server HTML and the first client render match.
  */
 export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
   const { market, referral, ref, whatsappHref } = useSitePage();
@@ -75,12 +79,14 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
   const done = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    let stored: unknown = null;
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) setValues(sanitizeValues(JSON.parse(stored)));
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) stored = JSON.parse(raw);
     } catch {
-      // Unreadable or no storage: start empty.
+      // Unreadable or no storage: start from the link's pre-fill, or empty.
     }
+    setValues(initialValues(window.location.search, stored));
   }, []);
 
   useEffect(() => {
@@ -89,17 +95,28 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
     done.current?.focus({ preventScroll: true });
   }, [phase]);
 
-  const change = (id: string) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const next = { ...values, [id]: event.target.value };
+  const update = (next: FormValues, fixed: string) => {
     setValues(next);
     save(next);
-    if (id in errors) {
+    if (fixed in errors) {
       const rest = { ...errors };
-      delete rest[id];
+      delete rest[fixed];
       setErrors(rest);
       if (Object.keys(rest).length === 0 && notice === "summary") setNotice(null);
     }
   };
+
+  const change = (id: string) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    update({ ...values, [id]: event.target.value }, id);
+
+  const channel = channelOf(values);
+  /** The one contact input shows the number (masked as it is typed) or the address, by channel. */
+  const changeContact = (event: ChangeEvent<HTMLInputElement>) =>
+    update(
+      channel === "email" ? { ...values, email: event.target.value } : { ...values, whatsapp: maskWhatsapp(event.target.value) },
+      "contato",
+    );
+  const changeChannel = (next: Channel) => update({ ...values, canal: next }, "contato");
 
   const markInvalid = (found: Record<string, string>) => {
     setErrors(found);
@@ -122,14 +139,14 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
     const result = await sendProcessos(payload);
     if (result.kind === "ok") {
       forget();
-      setSent({ nome: payload.nome, processes: payload.processos.map((p) => p.nome || copy.message.noName) });
+      setSent({ nome: payload.nome.split(/\s+/)[0], processes: payload.processos.map((p) => p.nome || copy.message.noName) });
       setValues(emptyValues());
       setPhase("sent");
       return;
     }
     setPhase("editing");
     if (result.kind === "invalid" && result.field) {
-      markInvalid({ [result.field]: copy.errors[errorKeyFor(result.field)] });
+      markInvalid({ [result.field]: copy.errors[errorKeyFor(result.field, channel)] });
     } else {
       setNotice(result.kind === "tooMany" ? "tooMany" : result.kind === "invalid" ? "generic" : "unavailable");
       // The button was disabled while sending, so the keyboard focus fell off the page: put it back.
@@ -172,6 +189,7 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
   }
 
   const sending = phase === "sending";
+  const contactValue = channel === "email" ? values["email"] : values["whatsapp"];
   const fallbackHref = processesWhatsappHref(markets[market].whatsappNumber, processesMessage(values, copy, referral));
   const alert = notice && (notice === "summary" ? copy.errors.summary : notice === "generic" ? copy.errors.generic : copy.failure[notice]);
 
@@ -185,26 +203,6 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
             <h2 className="v2-h2">{copy.title}</h2>
             <p className="v2-lead mt-4">{copy.lead}</p>
           </div>
-
-          <FieldGroup id="voce-titulo" title={copy.personLegend}>
-            <div className="mt-4 grid gap-4 md:grid-cols-3">
-              {copy.people.map((field) => (
-                <TextField
-                  key={field.key}
-                  id={field.key}
-                  label={field.label}
-                  value={values[field.key]}
-                  onChange={change(field.key)}
-                  placeholder={field.placeholder}
-                  autoComplete={field.autoComplete}
-                  inputMode={field.inputMode}
-                  required
-                  error={errors[field.key]}
-                  maxLength={MAX_FIELD}
-                />
-              ))}
-            </div>
-          </FieldGroup>
 
           <div className="grid items-start gap-4 md:grid-cols-2 md:gap-5">
             {Array.from({ length: PROCESS_COUNT }, (_, i) => i + 1).map((n) => (
@@ -232,6 +230,33 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
             multiline
           />
 
+          <FieldGroup id="voce-titulo" title={copy.personLegend}>
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              {copy.people.map((field) => (
+                <TextField
+                  key={field.key}
+                  id={field.key}
+                  label={field.label}
+                  value={values[field.key]}
+                  onChange={change(field.key)}
+                  placeholder={field.placeholder}
+                  autoComplete={field.autoComplete}
+                  required
+                  error={errors[field.key]}
+                  maxLength={MAX_FIELD}
+                />
+              ))}
+              <ContactField
+                copy={copy.contact}
+                channel={channel}
+                value={contactValue}
+                onChannel={changeChannel}
+                onChange={changeContact}
+                error={errors["contato"]}
+              />
+            </div>
+          </FieldGroup>
+
           <div className="flex flex-col gap-4">
             {alert && (
               <div role="alert" className="rounded-[16px] border border-patricia/40 bg-patricia/[0.07] p-4 md:p-5">
@@ -254,7 +279,7 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
                   copy.send
                 )}
               </button>
-              <p className="text-[15px] text-muted-foreground">{copy.after}</p>
+              <p className="max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{copy.after}</p>
             </div>
           </div>
         </div>

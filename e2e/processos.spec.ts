@@ -21,7 +21,7 @@ const answers: Record<string, string> = {
 const POSTED = {
   nome: "Maria Souza",
   empresa: "Construtora Alfa",
-  contato: "(31) 98888-7777",
+  contato: "5531988887777",
   processos: [
     { nome: "orçamento de obra", vezes: "120", pessoas: "3 pessoas, 40 min", retrabalho: "1 em cada 10", erro: "R$ 4 mil" },
     { nome: "programação de entregas", vezes: "", pessoas: "", retrabalho: "", erro: "" },
@@ -66,8 +66,14 @@ test.describe("amiticia.com.br/processos", () => {
     const html = await res.text();
     const h2s = [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1]);
     expect(h2s).toEqual(["Como escolher os dois processos", "Seus dois processos", "O mapa do processo em uma página, no mesmo dia"]);
-    expect(html).toContain("Não serve: o que acontece menos de uma vez por semana, ou toma poucas horas de uma pessoa só.");
-    expect(html).toContain("Quanto custou o último erro.");
+    expect(html).toContain("Deixe de fora o que acontece menos de uma vez por semana ou toma só algumas horas por mês de uma pessoa.");
+    expect(html).toContain("Custo do último erro");
+    expect(html).toContain("Seu WhatsApp, com DDD");
+    expect(html).toContain("Seus dados são tratados conforme a LGPD (Lei 13.709/2018)");
+    expect(html).not.toMatch(/Pol[ií]tica de privacidade/);
+    expect(html).toContain("uns 5 minutos; números de cabeça servem");
+    expect(html).not.toMatch(/Só para ler|Quatro números|Quanto custou o último erro|Nome curto|Quantos voltam/);
+    expect(html).not.toContain("Italiano");
     expect(html).toContain("Preencha e toque em Enviar");
     expect(html).toContain('href="#anote"');
     expect(html).toContain("Enviar para a AmiticIA");
@@ -89,7 +95,7 @@ test.describe("amiticia.com.br/processos", () => {
   test("starts empty with one send button, and no way out but the form", async ({ page }) => {
     await page.goto(brUrl(PATH), { waitUntil: "networkidle" });
     await expect(send(page)).toBeVisible();
-    await expect(page.getByText("Chega para a nossa equipe; respondemos pelo WhatsApp.")).toBeVisible();
+    await expect(page.getByText(/^Seus dados são tratados conforme a LGPD \(Lei 13\.709\/2018\)/)).toBeVisible();
     await expect(fallback(page)).toHaveCount(0);
     await expect(page.getByText(/Enviar por e-mail|Copiar o texto/)).toHaveCount(0);
     await expect(page.locator("#nome")).toHaveValue("");
@@ -113,7 +119,8 @@ test.describe("amiticia.com.br/processos", () => {
     await page.goto(brUrl(PATH), { waitUntil: "networkidle" });
     await fill(page);
     await send(page).click();
-    await expect(page.getByRole("heading", { level: 2, name: "Recebido, Maria Souza. Até a conversa." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Recebido, Maria. Até a conversa." })).toBeVisible();
+    await expect(page.locator("#anote")).toContainText("deixe aberto na tela um exemplo real do primeiro processo");
     expect(method).toBe("POST");
     expect(body).toEqual(POSTED);
     await expect(page.locator("form")).toHaveCount(0);
@@ -169,7 +176,7 @@ test.describe("amiticia.com.br/processos", () => {
     await send(page).click();
     await expect(page.locator("#empresa")).toHaveAttribute("aria-invalid", "true");
     await expect(page.locator("#empresa")).toBeFocused();
-    await expect(page.getByText("Diga o nome da empresa.")).toBeVisible();
+    await expect(page.getByText("Falta o nome da empresa.")).toBeVisible();
     await expect(fallback(page)).toHaveCount(0);
   });
 
@@ -183,7 +190,8 @@ test.describe("amiticia.com.br/processos", () => {
     await page.locator("#nome").fill("Maria");
     await send(page).click();
     await expect(page.locator("#empresa")).toHaveAttribute("aria-invalid", "true");
-    await expect(page.locator("#empresa")).toBeFocused();
+    // The first wrong input in the page's order: the processes come before who writes.
+    await expect(page.locator("#p1-nome")).toBeFocused();
     await expect(page.locator("#contato")).toHaveAttribute("aria-invalid", "true");
     await expect(page.locator("#p1-nome")).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByRole("alert")).toHaveText("Confira os campos marcados.");
@@ -230,7 +238,7 @@ test.describe("amiticia.com.br/processos", () => {
     await page.goto(brUrl(PATH), { waitUntil: "networkidle" });
     await fill(page);
     await send(page).click();
-    await expect(page.getByRole("heading", { name: /Recebido, Maria Souza/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Recebido, Maria\./ })).toBeVisible();
   });
 
   test("on a phone there is no sticky green bar, and the header's WhatsApp button stays in reach", async ({ page, isMobile }) => {
@@ -275,9 +283,69 @@ test.describe("amiticia.com.br/processos", () => {
     expect(Math.abs(one.y - two.y)).toBeLessThanOrEqual(1);
   });
 
-  test("the language switcher leads to the Italian home, which has no such page", async ({ page }) => {
+  test("offers no language switch: the page is Brazilian only", async ({ page }) => {
     await page.goto(brUrl(PATH), { waitUntil: "networkidle" });
-    await expect(page.getByRole("link", { name: "Italiano", exact: true }).first()).toHaveAttribute("href", "https://amiticia.cc/it");
+    await expect(page.getByRole("link", { name: "Italiano", exact: true })).toHaveCount(0);
+  });
+
+  test("asks in this order: process 1, process 2, something more, then who writes", async ({ page }) => {
+    await page.goto(brUrl(PATH), { waitUntil: "networkidle" });
+    const tops = await Promise.all(
+      ["#p1-nome", "#p2-nome", "#observacao", "#nome", "#contato"].map(async (id) => (await page.locator(id).boundingBox())!.y),
+    );
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  });
+
+  test("the WhatsApp number takes its mask as it is typed, and is posted as digits with 55", async ({ page }) => {
+    let body: { contato?: string } = {};
+    await page.route(API, (route) => {
+      body = route.request().postDataJSON();
+      return ok(route);
+    });
+    await page.goto(brUrl(PATH), { waitUntil: "networkidle" });
+    await fill(page);
+    const field = page.locator("#contato");
+    await expect(field).toHaveAttribute("type", "tel");
+    await field.fill("");
+    await field.pressSequentially("31988887777");
+    await expect(field).toHaveValue("(31) 98888-7777");
+    await field.press("Backspace");
+    await expect(field).toHaveValue("(31) 9888-8777");
+    await field.pressSequentially("7");
+    await send(page).click();
+    await expect(page.getByRole("heading", { name: /Recebido/ })).toBeVisible();
+    expect(body.contato).toBe("5531988887777");
+  });
+
+  test("the e-mail choice asks for an address and posts it as written", async ({ page }) => {
+    let body: { contato?: string } = {};
+    await page.route(API, (route) => {
+      body = route.request().postDataJSON();
+      return ok(route);
+    });
+    await page.goto(brUrl(PATH), { waitUntil: "networkidle" });
+    await fill(page);
+    await page.getByText("E-mail", { exact: true }).click();
+    const field = page.getByLabel(/^Seu e-mail/);
+    await expect(field).toHaveAttribute("type", "email");
+    await expect(field).toHaveValue("");
+    await send(page).click();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText("Confira o e-mail.")).toBeVisible();
+    await field.fill("maria@alfa.com.br");
+    await send(page).click();
+    await expect(page.getByRole("heading", { name: /Recebido/ })).toBeVisible();
+    expect(body.contato).toBe("maria@alfa.com.br");
+  });
+
+  test("?nome= and ?empresa= pre-fill the form, and a saved draft wins", async ({ page }) => {
+    await page.goto(brUrl(`${PATH}?nome=Maria%20Souza&empresa=Construtora%20Alfa&ref=magno`), { waitUntil: "networkidle" });
+    await expect(page.locator("#nome")).toHaveValue("Maria Souza");
+    await expect(page.locator("#empresa")).toHaveValue("Construtora Alfa");
+    await page.locator("#nome").fill("Ana Lima");
+    await page.goto(brUrl(`${PATH}?nome=Maria%20Souza&empresa=Outra`), { waitUntil: "networkidle" });
+    await expect(page.locator("#nome")).toHaveValue("Ana Lima");
+    await expect(page.locator("#empresa")).toHaveValue("Construtora Alfa");
   });
 });
 

@@ -3,18 +3,26 @@ import { brCopy } from "./copy/br";
 import {
   ENDPOINT,
   buildPayload,
+  channelOf,
+  contactShown,
+  contactToSend,
   emptyValues,
   errorKeyFor,
   fieldId,
   firstInvalid,
+  initialValues,
   invalidFieldFor,
-  looksLikeContact,
+  isEmail,
+  isWhatsapp,
+  maskWhatsapp,
+  prefillFromSearch,
   processesMessage,
   processesText,
   processesWhatsappHref,
   sanitizeValues,
   sendProcessos,
   validate,
+  whatsappDigits,
   type FormValues,
 } from "./processos";
 
@@ -35,7 +43,7 @@ const person = (): FormValues => ({
   ...filled(),
   nome: "Maria Souza",
   empresa: "Construtora Alfa",
-  contato: "(31) 98888-7777",
+  whatsapp: "(31) 98888-7777",
   observacao: "O orçamento é o que mais pesa.",
 });
 
@@ -56,7 +64,7 @@ describe("what is posted", () => {
     expect(buildPayload(person(), "magno")).toEqual({
       nome: "Maria Souza",
       empresa: "Construtora Alfa",
-      contato: "(31) 98888-7777",
+      contato: "5531988887777",
       processos: [
         { nome: "orçamento de obra", vezes: "120", pessoas: "3 pessoas, 40 min", retrabalho: "1 em cada 10", erro: "R$ 4 mil" },
         { nome: "programação de entregas", vezes: "300", pessoas: "", retrabalho: "", erro: "" },
@@ -79,6 +87,19 @@ describe("what is posted", () => {
     expect(buildPayload(values).processos).toHaveLength(2);
   });
 
+  it("sends the WhatsApp as digits only with 55 in front, whatever the mask or a pasted +55 had", () => {
+    for (const typed of ["(31) 98888-7777", "31988887777", "+55 31 98888-7777", "55 (31) 98888-7777"]) {
+      expect(buildPayload({ ...person(), whatsapp: typed }).contato, typed).toBe("5531988887777");
+    }
+    expect(buildPayload({ ...person(), whatsapp: "(31) 3333-4444" }).contato).toBe("553133334444");
+  });
+
+  it("sends the e-mail as it was written, trimmed, when that is the channel; the other channel's text stays out", () => {
+    const values = { ...person(), canal: "email", email: "  maria@alfa.com.br ", whatsapp: "(31) 98888-7777" };
+    expect(buildPayload(values).contato).toBe("maria@alfa.com.br");
+    expect(contactToSend({ ...values, canal: "whatsapp" })).toBe("5531988887777");
+  });
+
   it("carries the honeypot's value as it is, and an empty ref by default", () => {
     const payload = buildPayload(emptyValues(), undefined, "http://spam");
     expect(payload.website).toBe("http://spam");
@@ -87,8 +108,8 @@ describe("what is posted", () => {
 });
 
 describe("what stops a send", () => {
-  it("asks for the name, the company, a way to answer and the first process's name", () => {
-    expect(validate(emptyValues())).toEqual({ nome: "nome", empresa: "empresa", contato: "contato", "p1-nome": "process" });
+  it("asks for the first process's name, the visitor's name and company and a way to answer", () => {
+    expect(validate(emptyValues())).toEqual({ nome: "nome", empresa: "empresa", contato: "whatsapp", "p1-nome": "process" });
   });
 
   it("lets a complete form go, the second process being optional", () => {
@@ -104,39 +125,129 @@ describe("what stops a send", () => {
     expect(Object.keys(validate({ ...person(), nome: "   ", empresa: "\t" }))).toEqual(["nome", "empresa"]);
   });
 
-  it("takes an e-mail or a phone, not a word", () => {
-    for (const ok of ["ana@empresa.com.br", "(31) 98888-7777", "31988887777", "+55 31 9888-7777", "8888-7777"]) {
-      expect(looksLikeContact(ok), ok).toBe(true);
+  it("asks for a WhatsApp with 10 or 11 digits when that is the channel, and names the WhatsApp in the error", () => {
+    for (const ok of ["(31) 98888-7777", "31988887777", "(31) 3333-4444", "+55 31 98888-7777"]) {
+      expect(isWhatsapp(ok), ok).toBe(true);
+      expect(validate({ ...person(), whatsapp: ok }), ok).toEqual({});
     }
-    for (const bad of ["", "ana", "ana@", "123", "meu whatsapp"]) expect(looksLikeContact(bad), bad).toBe(false);
+    for (const bad of ["", "(31) 9888", "988887777", "meu whatsapp"]) {
+      expect(isWhatsapp(bad), bad).toBe(false);
+      expect(validate({ ...person(), whatsapp: bad })).toEqual({ contato: "whatsapp" });
+    }
   });
 
-  // The receiver's own rule: an e-mail, or a phone made only of digits, spaces, "+", brackets, dots and
-  // hyphens, with 8 to 15 digits. A contact it would turn down is caught here, with a friendly message.
-  it("holds the receiver's rule for a phone: 8 to 15 digits, nothing but phone characters", () => {
-    expect(looksLikeContact("1234567")).toBe(false);
-    expect(looksLikeContact("12345678")).toBe(true);
-    expect(looksLikeContact("+55 (31) 98888-7777")).toBe(true);
-    expect(looksLikeContact("123456789012345")).toBe(true);
-    expect(looksLikeContact("1234567890123456")).toBe(false);
-    expect(looksLikeContact("31 98888-7777 Maria")).toBe(false);
-    expect(looksLikeContact("31 98888-7777 / 3333-4444")).toBe(false);
-    expect(looksLikeContact("55+31988887777")).toBe(false);
+  it("asks for an e-mail when that is the channel, and names the e-mail in the error", () => {
+    const email = { ...person(), canal: "email" };
+    expect(validate({ ...email, email: "ana@empresa.com.br" })).toEqual({});
+    for (const bad of ["", "ana", "ana@", "ana@empresa", "ana maria@empresa.com"]) {
+      expect(validate({ ...email, email: bad }), bad).toEqual({ contato: "email" });
+    }
   });
 
-  it("holds the receiver's rule for an e-mail: one @, a dot and two letters after it, no spaces or separators", () => {
-    expect(looksLikeContact("ana@empresa.com")).toBe(true);
-    expect(looksLikeContact("ana@empresa.c")).toBe(false);
-    expect(looksLikeContact("ana@empresa")).toBe(false);
-    expect(looksLikeContact("ana maria@empresa.com")).toBe(false);
-    expect(looksLikeContact("ana@empresa.com, bia@empresa.com")).toBe(false);
-    expect(looksLikeContact("<ana@empresa.com>")).toBe(false);
+  it("checks only the chosen channel: a good e-mail does not pay for a bad number", () => {
+    expect(validate({ ...person(), whatsapp: "12", email: "ana@empresa.com.br" })).toEqual({ contato: "whatsapp" });
+    expect(validate({ ...person(), canal: "email", whatsapp: "12", email: "ana@empresa.com.br" })).toEqual({});
   });
 
-  it("names the first wrong input in the order the page shows them", () => {
-    expect(firstInvalid({ "p1-nome": "x", contato: "x" })).toBe("contato");
-    expect(firstInvalid({ "p2-nome": "x" })).toBe("p2-nome");
+  // The receiver's own rule for an e-mail: one @, a dot and two letters after it, no spaces or separators.
+  it("holds the receiver's rule for an e-mail", () => {
+    expect(isEmail("ana@empresa.com")).toBe(true);
+    expect(isEmail("ana@empresa.c")).toBe(false);
+    expect(isEmail("ana@empresa")).toBe(false);
+    expect(isEmail("ana maria@empresa.com")).toBe(false);
+    expect(isEmail("ana@empresa.com, bia@empresa.com")).toBe(false);
+    expect(isEmail("<ana@empresa.com>")).toBe(false);
+  });
+
+  it("names the first wrong input in the order the page shows them: processes, then you", () => {
+    expect(firstInvalid({ contato: "x", empresa: "x", nome: "x", "p2-nome": "x", "p1-nome": "x" })).toBe("p1-nome");
+    expect(firstInvalid({ contato: "x", empresa: "x", nome: "x", "p2-nome": "x" })).toBe("p2-nome");
+    expect(firstInvalid({ contato: "x", empresa: "x", nome: "x" })).toBe("nome");
+    expect(firstInvalid({ contato: "x", empresa: "x" })).toBe("empresa");
+    expect(firstInvalid({ contato: "x" })).toBe("contato");
     expect(firstInvalid({})).toBeUndefined();
+  });
+});
+
+describe("the WhatsApp number and its mask", () => {
+  it("shapes a mobile as (31) 99999-9999 and a landline as (31) 9999-9999, as it is typed", () => {
+    expect(maskWhatsapp("")).toBe("");
+    expect(maskWhatsapp("3")).toBe("(3");
+    expect(maskWhatsapp("31")).toBe("(31");
+    expect(maskWhatsapp("319")).toBe("(31) 9");
+    expect(maskWhatsapp("31988")).toBe("(31) 988");
+    expect(maskWhatsapp("3198888")).toBe("(31) 9888-8");
+    expect(maskWhatsapp("3133334444")).toBe("(31) 3333-4444");
+    expect(maskWhatsapp("31988887777")).toBe("(31) 98888-7777");
+  });
+
+  it("is stable: masking a masked text changes nothing, so a backspace over a symbol still moves on", () => {
+    for (const typed of ["(3", "(31", "(31) 9", "(31) 9888-8", "(31) 98888-7777"]) expect(maskWhatsapp(typed), typed).toBe(typed);
+    // Backspace over the "-" of "(31) 98888-7777" leaves "(31) 988887777" (11 digits); the mask puts it back.
+    expect(maskWhatsapp("(31) 988887777")).toBe("(31) 98888-7777");
+    // Backspace over the last digit of an 11-digit number leaves 10 digits, which a landline shapes as 4+4.
+    expect(maskWhatsapp("(31) 98888-777")).toBe("(31) 9888-8777");
+    // Backspace over the last digit of "(31) 9888-8" leaves "(31) 9888-": the dangling hyphen goes.
+    expect(maskWhatsapp("(31) 9888-")).toBe("(31) 9888");
+    // Backspace over the last digit of "(31) 9" leaves "(31) ": the mask drops the dangling symbols.
+    expect(maskWhatsapp("(31) ")).toBe("(31");
+  });
+
+  it("never holds more than 11 digits", () => {
+    expect(maskWhatsapp("319888877779999")).toBe("(31) 98888-7777");
+    expect(whatsappDigits("31 98888-7777 ramal 12").length).toBe(11);
+  });
+
+  it("drops a leading country code 55 from a number pasted or filled in by the browser, and only then", () => {
+    expect(maskWhatsapp("+55 31 98888-7777")).toBe("(31) 98888-7777");
+    expect(maskWhatsapp("5531988887777")).toBe("(31) 98888-7777");
+    expect(maskWhatsapp("553133334444")).toBe("(31) 3333-4444");
+    // 55 is a valid area code (Santa Maria, RS): 10 or 11 digits starting with it are kept.
+    expect(whatsappDigits("55 98888-7777")).toBe("55988887777");
+    expect(maskWhatsapp("5533334444")).toBe("(55) 3333-4444");
+  });
+});
+
+describe("the channel", () => {
+  it("is the WhatsApp unless the visitor chose the e-mail", () => {
+    expect(channelOf(emptyValues())).toBe("whatsapp");
+    expect(channelOf({ ...emptyValues(), canal: "email" })).toBe("email");
+    expect(channelOf({ ...emptyValues(), canal: "fax" })).toBe("whatsapp");
+  });
+
+  it("shows the contact as the visitor typed it: the masked number, or the address", () => {
+    expect(contactShown(person())).toBe("(31) 98888-7777");
+    expect(contactShown({ ...person(), canal: "email", email: " a@b.co " })).toBe("a@b.co");
+    expect(contactShown(emptyValues())).toBe("");
+  });
+});
+
+describe("what a link pre-fills", () => {
+  it("takes ?nome= and ?empresa=, trimmed, as text", () => {
+    expect(prefillFromSearch("?nome=%20Maria%20Souza%20&empresa=Construtora+Alfa")).toEqual({ nome: "Maria Souza", empresa: "Construtora Alfa" });
+  });
+
+  it("limits each to 80 characters, and keeps markup as plain text", () => {
+    const long = prefillFromSearch(`?nome=${"a".repeat(120)}&empresa=${encodeURIComponent("<img src=x onerror=alert(1)>")}`);
+    expect(long.nome).toHaveLength(80);
+    expect(long.empresa).toBe("<img src=x onerror=alert(1)>");
+  });
+
+  it("drops control characters, ignores blanks and every other key", () => {
+    expect(prefillFromSearch("?nome=Ana%0A%00Maria&empresa=%20%20&contato=x&ref=magno")).toEqual({ nome: "Ana  Maria" });
+    expect(prefillFromSearch("")).toEqual({});
+  });
+
+  it("starts from the link's text, and a saved draft wins field by field", () => {
+    const link = "?nome=Maria&empresa=Alfa&ref=magno";
+    expect(initialValues(link, null)).toEqual({ ...emptyValues(), nome: "Maria", empresa: "Alfa" });
+    const draft = { ...emptyValues(), nome: "Maria Souza", "p1-nome": "estoque", canal: "email", email: "m@alfa.com.br" };
+    expect(initialValues(link, draft)).toEqual({ ...draft, empresa: "Alfa" });
+  });
+
+  it("starts empty without a link text or a draft", () => {
+    expect(initialValues("", null)).toEqual(emptyValues());
+    expect(initialValues("?x=1", "texto")).toEqual(emptyValues());
   });
 });
 
@@ -171,7 +282,9 @@ describe("which input a 400 names", () => {
   });
 
   it("gives a name its own message and a number the plain one", () => {
-    expect(errorKeyFor("contato")).toBe("contato");
+    expect(errorKeyFor("contato")).toBe("whatsapp");
+    expect(errorKeyFor("contato", "email")).toBe("email");
+    expect(errorKeyFor("nome")).toBe("nome");
     expect(errorKeyFor("p2-nome")).toBe("process");
     expect(errorKeyFor("p1-casos")).toBe("field");
   });
@@ -270,6 +383,11 @@ describe("the WhatsApp message, when the post failed", () => {
     );
   });
 
+  it("writes the e-mail as the contact when that is the channel", () => {
+    const values = { ...person(), canal: "email", email: "maria@alfa.com.br" };
+    expect(processesMessage(values, form).endsWith("Contato: maria@alfa.com.br")).toBe(true);
+  });
+
   it("leaves out the lines of what is empty", () => {
     const values = { ...filled(), empresa: "Alfa" };
     expect(processesMessage(values, form)).toBe(`Olá! Os processos para a nossa conversa:\n\n${TEXT}\n\nEmpresa: Alfa`);
@@ -290,7 +408,7 @@ describe("the WhatsApp message, when the post failed", () => {
 });
 
 describe("what comes back from the browser's storage", () => {
-  it("keeps the saved text of all fourteen fields", () => {
+  it("keeps the saved text of all sixteen fields", () => {
     const saved = person();
     expect(sanitizeValues(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
   });
@@ -298,6 +416,11 @@ describe("what comes back from the browser's storage", () => {
   it("reads a draft saved before the visitor's own fields existed", () => {
     const old = { "p1-nome": "orçamento", "p2-casos": "300" };
     expect(sanitizeValues(old)).toEqual({ ...emptyValues(), "p1-nome": "orçamento", "p2-casos": "300" });
+  });
+
+  it("keeps the saved channel, and falls back to the WhatsApp for one it does not know", () => {
+    expect(sanitizeValues({ canal: "email" }).canal).toBe("email");
+    expect(sanitizeValues({ canal: "fax" }).canal).toBe("whatsapp");
   });
 
   it("drops unknown keys and anything that is not text, so a stale or edited store cannot break the form", () => {
@@ -315,6 +438,6 @@ describe("what comes back from the browser's storage", () => {
 
   it("names the inputs after the process and the field", () => {
     expect(fieldId(2, "erro")).toBe("p2-erro");
-    expect(Object.keys(emptyValues())).toHaveLength(14);
+    expect(Object.keys(emptyValues())).toHaveLength(16);
   });
 });
