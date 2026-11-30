@@ -112,8 +112,22 @@ describe("LanguageSwitcher", () => {
     expect(switcherHref("it", "/it", "Português")).toHaveAttribute("href", "https://amiticia.com.br/");
   });
 
-  it("sends the form page to the Italian home, which has no such page", () => {
-    expect(switcherHref("br", "/processos", "Italiano")).toHaveAttribute("href", "https://amiticia.cc/it");
+  it("offers nothing on the form page: it is Brazilian only, so there is no counterpart to link to", () => {
+    const { container } = render(
+      <MemoryRouter future={routerFuture}>
+        <LanguageSwitcher market="br" path="/processos" label="Idioma" />
+      </MemoryRouter>,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("still offers Italiano, to its home, when an explicit list names it for the form page", () => {
+    render(
+      <MemoryRouter future={routerFuture}>
+        <LanguageSwitcher market="br" path="/processos" alternates={alternateMarkets("br")} label="Idioma" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Italiano" })).toHaveAttribute("href", "https://amiticia.cc/it");
   });
 
   it("keeps hreflang on the switcher link", () => {

@@ -1,10 +1,9 @@
 import type { ProcessosCopy, TitledItem } from "../types";
 
-// The page the visitor reaches from "Onde a sua operação perde tempo e dinheiro?" on the home: the
-// pre-meeting form (business/material/escolha-dos-processos.html, 28/11) moved onto the site, so the
-// site and the form tell one story. The text is the form's, word for word; what changed is only what
-// the move forced: a second way to send (e-mail), and a last line for a visitor who has not talked to
-// us yet. The four places are also what the home shows, so they are written once, here.
+// The page the visitor reaches from "Onde a sua operação perde tempo e dinheiro?" on the home, and the
+// one we send by WhatsApp after the free conversation is booked. It says what to do (two steps),
+// gives a short guide to read (signs and places) and ends in one form with one send button. The four
+// places are also what the home shows, so they are written once, here.
 
 /** The four places to look for a costly process: the home shows them under "Onde cortamos custo". */
 export const places: TitledItem[] = [
@@ -35,7 +34,7 @@ export const signs: TitledItem[] = [
 ];
 
 /** What does not fit, under the signs. */
-const noFit = "Não serve: o que acontece menos de uma vez por semana, ou toma poucas horas de uma pessoa só.";
+const noFit = "Deixe de fora o que acontece menos de uma vez por semana ou toma só algumas horas por mês de uma pessoa.";
 
 export const processos: ProcessosCopy = {
   meta: {
@@ -43,49 +42,58 @@ export const processos: ProcessosCopy = {
     description:
       "Escolha os dois processos que mais custam na sua empresa e anote os números. A conversa é grátis, por vídeo, e o mapa do processo chega no mesmo dia.",
   },
-  whatsappMessage: "Olá! Vim pelo site da AmiticIA e quero marcar a conversa de 30 minutos.",
-  stickyCta: "Marcar a conversa",
+  whatsappMessage: "Olá! Estou na página dos dois processos e tenho uma dúvida.",
+  // The visitor has usually booked already: a green "Marcar a conversa" bar would be a second, conflicting action.
+  // The header's WhatsApp button stays.
+  stickyCta: null,
   hero: {
     eyebrow: "AmiticIA · IA funcionando no seu negócio",
     title: "Antes da conversa: escolha dois processos",
-    lead: "A conversa é de 30 minutos, por vídeo, sobre um processo. Traga dois candidatos. Nos primeiros cinco minutos escolhemos o mais pesado e mapeamos só ele; o outro fica para uma segunda conversa.",
+    lead: "Escolha dois processos da sua empresa e nos mande alguns números antes da conversa. Assim chegamos preparados e, no mesmo dia da conversa, você recebe o mapa de um deles em uma página: onde trava, quanto custa e onde cortar.",
+  },
+  steps: {
+    items: [
+      { title: "Escolha dois processos", hint: "o guia abaixo ajuda" },
+      { title: "Preencha e toque em Enviar", hint: "uns 5 minutos; números de cabeça servem" },
+    ],
+    jump: "Ir para o formulário",
+  },
+  guide: {
+    label: "Guia",
+    title: "Como escolher os dois processos",
   },
   signs: {
-    eyebrow: "Um bom candidato",
     title: "Sinais de um processo que custa caro",
     items: signs,
     rule: noFit,
   },
   places: {
-    eyebrow: "Onde costuma estar",
     title: "Quatro lugares para procurar",
     items: places,
     hint: "Não sabe qual escolher? Pense no que mais toma tempo da equipe toda semana, ou no que mais dá retrabalho.",
   },
-  numbers: {
-    eyebrow: "Para cada processo",
-    title: "Quatro números, mesmo que de cabeça",
-    items: [
-      "Quantas vezes por mês, e no mês de pico.",
-      "Quantas pessoas mexem nele, e quantos minutos cada vez toma.",
-      "Quantos voltam ou dão retrabalho.",
-      "Quanto custou o último erro.",
-    ],
-    hint: "No dia, deixe aberto na tela o último exemplo real desse processo: o pedido, a planilha, a conversa ou a nota. E, se der, chame o responsável por ele.",
-  },
   form: {
-    eyebrow: "Se quiser adiantar",
-    title: "Anote aqui e envie para nós",
-    lead: "Ao tocar em Enviar, o WhatsApp ou o seu e-mail abre com o texto pronto para a AmiticIA. Assim chegamos à conversa já com os seus números.",
+    title: "Seus dois processos",
+    lead: "Os campos com * são obrigatórios. Os números podem ser de cabeça; o que não souber, deixe em branco.",
+    personLegend: "Você",
+    people: [
+      { key: "nome", label: "Seu nome", placeholder: "Ex.: Maria Souza", autoComplete: "name" },
+      { key: "empresa", label: "Empresa", placeholder: "Ex.: Construtora Alfa", autoComplete: "organization" },
+    ],
+    contact: {
+      groupLabel: "Como podemos responder",
+      whatsapp: { option: "WhatsApp", label: "Seu WhatsApp, com DDD", placeholder: "Ex.: (31) 99999-9999" },
+      email: { option: "E-mail", label: "Seu e-mail", placeholder: "Ex.: nome@empresa.com.br" },
+    },
     legend: "Processo {n}",
+    optional: "(opcional)",
     fields: [
-      { key: "nome", label: "Nome curto", placeholders: ["Ex.: orçamento de obra", "Ex.: programação de entregas"] },
+      { key: "nome", label: "Nome do processo", placeholders: ["Ex.: orçamento de obra", "Ex.: programação de entregas"] },
       {
         key: "casos",
         label: "Vezes por mês",
-        placeholders: ["Ex.: 120", "Ex.: 300"],
+        placeholders: ["Ex.: 120 (pico: 200)", "Ex.: 300 (pico: 450)"],
         messageLabel: "Vezes por mês",
-        inputMode: "numeric",
       },
       {
         key: "pessoas",
@@ -95,7 +103,7 @@ export const processos: ProcessosCopy = {
       },
       {
         key: "volta",
-        label: "Quantos voltam",
+        label: "Quantos dão retrabalho",
         placeholders: ["Ex.: 1 em cada 10", "Ex.: 5 por semana"],
         messageLabel: "Voltam",
       },
@@ -106,22 +114,43 @@ export const processos: ProcessosCopy = {
         messageLabel: "Último erro",
       },
     ],
-    sendWhatsapp: "Enviar pelo WhatsApp",
-    sendEmail: "Enviar por e-mail",
-    copy: "Copiar o texto",
-    fallbackLabel: "Texto para copiar",
-    status: {
-      needName: "Preencha pelo menos o nome de um processo.",
-      openingWhatsapp: "Abrindo o WhatsApp. Se não abrir, use Copiar o texto.",
-      openingEmail: "Abrindo o seu e-mail. Se não abrir, use Copiar o texto.",
-      copied: "Copiado. Cole na conversa do WhatsApp.",
-      selectAndCopy: "Selecione o texto abaixo e copie.",
+    more: { label: "Algo mais?", placeholder: "Se quiser nos contar mais alguma coisa, escreva aqui." },
+    send: "Enviar para a AmiticIA",
+    sending: "Enviando…",
+    after:
+      "Seus dados são tratados conforme a LGPD (Lei 13.709/2018): usamos só para preparar a nossa conversa e responder pelo canal que você escolheu, e não compartilhamos com terceiros.",
+    errors: {
+      nome: "Falta o seu nome.",
+      empresa: "Falta o nome da empresa.",
+      whatsapp: "Confira o WhatsApp: DDD e número.",
+      email: "Confira o e-mail.",
+      process: "Falta o nome do processo.",
+      observacao: "Este texto não foi aceito. Encurte e tente de novo.",
+      field: "Confira este campo.",
+      generic: "Não conseguimos aceitar o que foi escrito. Confira os campos e tente de novo.",
+      summary: "Confira os campos marcados.",
+    },
+    failure: {
+      unavailable:
+        "Não conseguimos enviar agora. O que você escreveu continua aqui. Tente de novo em instantes ou envie pelo WhatsApp.",
+      tooMany: "Muitos envios seguidos. Espere um minuto e tente de novo, ou envie pelo WhatsApp.",
+      sendWhatsapp: "Enviar pelo WhatsApp",
+    },
+    done: {
+      title: "Recebido, {nome}. Até a conversa.",
+      body: "Para a conversa: deixe aberto na tela um exemplo real do primeiro processo (o pedido, a planilha ou a conversa) e, se possível, chame o responsável para a nossa conversa.",
+      sent: "O que recebemos",
+      change: "Quer mudar alguma coisa? Fale com a gente pelo {whatsapp}.",
+      changeLink: "WhatsApp",
     },
     message: {
       greeting: "Olá! Os processos para a nossa conversa:",
       process: "Processo {n}",
       noName: "(sem nome)",
-      emailSubject: "Processos para a conversa",
+      name: "Nome",
+      company: "Empresa",
+      contact: "Contato",
+      more: "Algo mais",
     },
   },
   receives: {

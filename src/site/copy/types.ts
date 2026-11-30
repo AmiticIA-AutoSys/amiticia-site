@@ -303,7 +303,7 @@ export interface UnavailableCopy {
   homeCta: string;
 }
 
-/** One field of the form: the same five for each of the two processes. */
+/** One field of a process: the same five for each of the two processes. */
 export type ProcessFieldKey = "nome" | "casos" | "pessoas" | "volta" | "erro";
 
 export interface ProcessField {
@@ -311,40 +311,80 @@ export interface ProcessField {
   label: string;
   /** Placeholder of the first and of the second process. */
   placeholders: [string, string];
-  /** Label of the field's line in the message sent to us. The name has none: it opens the process's block. */
+  /** Label of the field's line in the WhatsApp fallback. The name has none: it opens the process's block. */
   messageLabel?: string;
-  inputMode?: "numeric";
+}
+
+/** The visitor's own text fields, in the "Você" block under the two processes. */
+export type PersonFieldKey = "nome" | "empresa";
+
+export interface PersonField {
+  key: PersonFieldKey;
+  label: string;
+  placeholder: string;
+  autoComplete: string;
+}
+
+/** How to answer: a two-option choice and, for each option, the label and example of the one contact input. */
+export interface ContactCopy {
+  /** Name of the choice for assistive technology (not shown). */
+  groupLabel: string;
+  whatsapp: { option: string; label: string; placeholder: string };
+  email: { option: string; label: string; placeholder: string };
 }
 
 /**
- * The "choose two processes" page (Brazil, 28/11): what makes a process costly, where to look, the
- * four numbers, and a form that saves in the browser and sends the answers by WhatsApp or e-mail.
- * No server: the buttons are links. A market without this page leaves `MarketCopy.processos` unset.
+ * The "choose two processes" page (Brazil): a two-step strip, a short guide to read (the signs of a
+ * costly process and where to look) and one form card that posts to /api/processos.
+ * The only other way out is a WhatsApp button that shows up when the post fails. A market without
+ * this page leaves `MarketCopy.processos` unset.
  */
 export interface ProcessosCopy {
   meta: MetaCopy;
   whatsappMessage: string;
-  stickyCta: string;
+  /** null: no mobile sticky bar on this page (the header's WhatsApp button stays). */
+  stickyCta: string | null;
   hero: { eyebrow: string; title: string; lead: string };
-  signs: { eyebrow: string; title: string; items: TitledItem[]; rule: string };
-  places: { eyebrow: string; title: string; items: TitledItem[]; hint: string };
-  numbers: { eyebrow: string; title: string; items: string[]; hint: string };
+  /** The two steps under the lead; the second one's `hint` is how long the form takes. */
+  steps: { items: { title: string; hint: string }[]; jump: string };
+  /** The reading material between the steps and the form. */
+  guide: { label: string; title: string };
+  signs: { title: string; items: TitledItem[]; rule: string };
+  places: { title: string; items: TitledItem[]; hint: string };
   form: {
-    eyebrow: string;
     title: string;
     lead: string;
-    /** "Processo 1": the legend of each card; `{n}` is replaced by 1 or 2. */
+    /** Legend of the visitor's own block (last in the form), and of each process card (`{n}` is 1 or 2). */
+    personLegend: string;
+    people: PersonField[];
+    contact: ContactCopy;
     legend: string;
+    /** Added to the legend of the second process. */
+    optional: string;
     fields: ProcessField[];
-    sendWhatsapp: string;
-    sendEmail: string;
-    copy: string;
-    /** Accessible name of the text the copy button falls back to. */
-    fallbackLabel: string;
-    /** What the visitor reads after each action. */
-    status: { needName: string; openingWhatsapp: string; openingEmail: string; copied: string; selectAndCopy: string };
-    /** The text we receive. `process` is "Processo {n}"; `noName` stands in for an empty name. */
-    message: { greeting: string; process: string; noName: string; emailSubject: string };
+    more: { label: string; placeholder: string };
+    send: string;
+    sending: string;
+    /** The line under the send button: what happens to what was sent. */
+    after: string;
+    /** Inline message under a field the visitor (or the server) found wrong. */
+    errors: {
+      nome: string;
+      empresa: string;
+      whatsapp: string;
+      email: string;
+      process: string;
+      observacao: string;
+      field: string;
+      generic: string;
+      summary: string;
+    };
+    /** The calm notice after a failed send, and the single fallback button. */
+    failure: { unavailable: string; tooMany: string; sendWhatsapp: string };
+    /** The confirmation that replaces the card; `{nome}` is the visitor's first name. */
+    done: { title: string; body: string; sent: string; change: string; changeLink: string };
+    /** The text of the WhatsApp fallback. `process` is "Processo {n}"; `noName` stands in for an empty name. */
+    message: { greeting: string; process: string; noName: string; name: string; company: string; contact: string; more: string };
   };
   receives: { eyebrow: string; title: string; body: string };
   /** Last line. `{whatsapp}` and `{email}` become links labelled `whatsappLabel` and the address. */

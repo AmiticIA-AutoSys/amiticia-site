@@ -8,6 +8,15 @@ import { WhatsAppButton } from "./WhatsAppButton";
 export const secondaryButtonClass =
   "inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-border bg-surface/70 px-6 text-base font-semibold text-foreground shadow-[var(--hairline)] transition-colors duration-[160ms] hover:border-[hsl(222_25%_26%)] hover:bg-surface-raised";
 
+/**
+ * The one primary action that is not WhatsApp (the form's send): solid brand cyan with the page's dark text.
+ * Green stays WhatsApp's (DESIGN.md rule 2). Use on a <button>; `disabled` dims it and stops the lift.
+ */
+export const primaryButtonClass =
+  "inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-full bg-brand-cyan px-7 text-base font-semibold text-background " +
+  "shadow-[0_8px_24px_-8px_hsl(var(--brand-cyan)/0.55)] transition-[transform,background-color,opacity] duration-[160ms] ease-[cubic-bezier(.22,1,.36,1)] " +
+  "hover:bg-[hsl(195_100%_66%)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:bg-brand-cyan disabled:active:scale-100";
+
 /** Wraps the bold lead-in of a step or feature ("**Título.** texto"). */
 export const LeadIn = ({ title, body }: Step) => (
   <>

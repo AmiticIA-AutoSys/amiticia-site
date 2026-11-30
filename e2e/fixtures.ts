@@ -68,7 +68,7 @@ export const brPages: MarketPage[] = [
     number: BR_NUMBER,
     title: "AmiticIA - Escolha dois processos para a conversa",
     h1: "Antes da conversa: escolha dois processos",
-    message: "Olá! Vim pelo site da AmiticIA e quero marcar a conversa de 30 minutos.",
+    message: "Olá! Estou na página dos dois processos e tenho uma dúvida.",
   },
 ];
 

@@ -3,7 +3,7 @@ import type { MarketId } from "../markets";
 import type { MarketCopy, PageId } from "../copy/types";
 import { copyFor, pageCopyOf } from "../copy";
 import { whatsappHrefFor } from "../whatsapp";
-import { fillReferral } from "../referral";
+import { cleanRef, fillReferral } from "../referral";
 
 export interface SitePage {
   market: MarketId;
@@ -15,8 +15,10 @@ export interface SitePage {
   whatsappHref: string;
   /** "(indicação de Magno)" when the page was opened with ?ref=magno; null otherwise, and in a market without it. */
   referral: string | null;
-  /** Label of the mobile sticky bar on this page. */
-  stickyCta: string;
+  /** The partner of `?ref=` as the address bar had it, cleaned to a-z, 0-9 and hyphen; "" without one. */
+  ref: string;
+  /** Label of the mobile sticky bar on this page; null when the page has none. */
+  stickyCta: string | null;
 }
 
 const SitePageContext = createContext<SitePage | null>(null);
@@ -47,6 +49,7 @@ export const SitePageProvider = ({
       copy,
       whatsappHref: whatsappHrefFor(market, page, referral),
       referral,
+      ref: cleanRef(ref),
       stickyCta: pageCopyOf(copy, page).stickyCta,
     };
   }, [market, page, path, ref]);

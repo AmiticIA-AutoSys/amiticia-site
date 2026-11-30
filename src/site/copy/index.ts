@@ -16,7 +16,8 @@ export const copyFor = (market: MarketId): MarketCopy => {
 export interface PageCopy {
   meta: MetaCopy;
   whatsappMessage: string;
-  stickyCta: string;
+  /** null: the page has no mobile sticky bar. */
+  stickyCta: string | null;
 }
 
 /** The copy of `page` in a market's copy. Throws when the market has no such page, so a route cannot outlive its copy. */

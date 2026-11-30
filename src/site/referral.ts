@@ -4,9 +4,13 @@
  */
 const MAX_LENGTH = 24;
 
-/** Lowercase, keep [a-z0-9-], cut at 24 characters, capitalise the first letter. "" when nothing is left. */
+/** Lowercase, keep [a-z0-9-], cut at 24 characters. "" when nothing is left: what the form posts as `ref`. */
+export const cleanRef = (raw: string | null | undefined): string =>
+  (raw ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, MAX_LENGTH);
+
+/** `cleanRef` with the first letter capitalised, for the sentence. */
 export const sanitizeRef = (raw: string | null | undefined): string => {
-  const clean = (raw ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, MAX_LENGTH);
+  const clean = cleanRef(raw);
   return clean.charAt(0).toUpperCase() + clean.slice(1);
 };
 
