@@ -8,16 +8,10 @@ const PAGE_CTAS =
   'a[data-placement="hero"], a[data-placement="cta"], a[data-placement="video"], a[data-placement="form"]';
 
 /**
- * Anything marked `data-sticky-aside` (the form card) keeps the bar away while any part of it is on
- * screen: the visitor is filling it in, and a green button under the fingers is a second thing to press.
- */
-const ASIDE = "[data-sticky-aside]";
-
-/**
  * Mobile only (< md): a full-width WhatsApp button pinned to the bottom, safe-area aware.
  * SiteLayout reserves its height at the end of the page so it never covers content.
- * It steps aside while the hero, closing, video end-card or form send button is fully visible, or while a
- * `data-sticky-aside` block is on screen, so the two never stack; without JS (or IntersectionObserver) it simply stays.
+ * It steps aside while the hero, closing, video end-card or form send button is fully visible, so the two never stack;
+ * without JS (or IntersectionObserver) it simply stays.
  */
 export const StickyWhatsAppBar = () => {
   const { stickyCta, page } = useSitePage();
@@ -29,8 +23,7 @@ export const StickyWhatsAppBar = () => {
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
-          const needed = e.target.matches(ASIDE) ? Number.MIN_VALUE : 0.99;
-          if (e.intersectionRatio >= needed) onScreen.add(e.target);
+          if (e.intersectionRatio >= 0.99) onScreen.add(e.target);
           else onScreen.delete(e.target);
         }
         setHidden(onScreen.size > 0);
@@ -39,7 +32,7 @@ export const StickyWhatsAppBar = () => {
     );
     // Buttons can mount later (the video's end card), and leave: watch the DOM for both.
     const sync = () => {
-      document.querySelectorAll(`${PAGE_CTAS}, ${ASIDE}`).forEach((t) => io.observe(t));
+      document.querySelectorAll(PAGE_CTAS).forEach((t) => io.observe(t));
       for (const t of onScreen) if (!t.isConnected) onScreen.delete(t);
       setHidden(onScreen.size > 0);
     };

@@ -233,15 +233,15 @@ test.describe("amiticia.com.br/processos", () => {
     await expect(page.getByRole("heading", { name: /Recebido, Maria Souza/ })).toBeVisible();
   });
 
-  test("the sticky bar is gone while the form is on screen, and back at the top", async ({ page, isMobile }) => {
-    test.skip(!isMobile, "the sticky bar is mobile only");
-    const sticky = page.locator('a[data-placement="sticky"]');
+  test("on a phone there is no sticky green bar, and the header's WhatsApp button stays in reach", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the sticky bar is mobile only elsewhere");
     await page.goto(brUrl(PATH), { waitUntil: "networkidle" });
-    await expect(sticky).toBeVisible();
+    await expect(page.locator('a[data-placement="sticky"]')).toHaveCount(0);
+    await expect(page.getByText("Marcar a conversa")).toHaveCount(0);
+    const header = page.locator('a[data-placement="header"]:visible').first();
+    await expect(header).toBeVisible();
     await page.locator("#p1-nome").scrollIntoViewIfNeeded();
-    await expect(sticky).toBeHidden();
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(sticky).toBeVisible();
+    await expect(header).toBeInViewport();
   });
 
   test("at 390 px nothing overflows and the two cards stack", async ({ page, isMobile }) => {

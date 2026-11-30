@@ -44,11 +44,13 @@ export const processos: ProcessosCopy = {
       "Escolha os dois processos que mais custam na sua empresa e anote os números. A conversa é grátis, por vídeo, e o mapa do processo chega no mesmo dia.",
   },
   whatsappMessage: "Olá! Vim pelo site da AmiticIA e quero marcar a conversa de 30 minutos.",
-  stickyCta: "Marcar a conversa",
+  // The visitor has usually booked already: a green "Marcar a conversa" bar would be a second, conflicting action.
+  // The header's WhatsApp button stays.
+  stickyCta: null,
   hero: {
     eyebrow: "AmiticIA · IA funcionando no seu negócio",
     title: "Antes da conversa: escolha dois processos",
-    lead: "A conversa é de 30 minutos, por vídeo, sobre um processo. Traga dois candidatos. Nos primeiros cinco minutos escolhemos o mais pesado e mapeamos só ele; o outro fica para uma segunda conversa.",
+    lead: "A conversa é grátis, por vídeo. Traga dois candidatos: começamos pelo que mais pesa, e o mapa chega no mesmo dia.",
   },
   steps: {
     items: [
@@ -155,7 +157,7 @@ export const processos: ProcessosCopy = {
     },
     done: {
       title: "Recebido, {nome}. Até a conversa.",
-      body: "O que você escreveu já está com a nossa equipe. Nos primeiros cinco minutos da conversa escolhemos o processo mais pesado e mapeamos só ele; o mapa chega no mesmo dia.",
+      body: "O que você escreveu já está com a nossa equipe. Na conversa começamos pelo processo que mais pesa, e o mapa chega no mesmo dia.",
       sent: "O que recebemos",
       change: "Quer mudar alguma coisa? Fale com a gente pelo {whatsapp}.",
       changeLink: "WhatsApp",

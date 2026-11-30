@@ -338,7 +338,8 @@ export interface PersonField {
 export interface ProcessosCopy {
   meta: MetaCopy;
   whatsappMessage: string;
-  stickyCta: string;
+  /** null: no mobile sticky bar on this page (the header's WhatsApp button stays). */
+  stickyCta: string | null;
   hero: { eyebrow: string; title: string; lead: string };
   /** The two steps under the lead; the second one's `hint` is how long the form takes. */
   steps: { items: { title: string; hint: string }[]; jump: string };

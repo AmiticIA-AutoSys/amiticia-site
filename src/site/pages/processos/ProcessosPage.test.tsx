@@ -72,7 +72,7 @@ describe("the page: what to do first", () => {
     renderPage();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Antes da conversa: escolha dois processos");
     expect(document.querySelector("main")).toHaveTextContent(
-      "A conversa é de 30 minutos, por vídeo, sobre um processo. Traga dois candidatos. Nos primeiros cinco minutos escolhemos o mais pesado e mapeamos só ele; o outro fica para uma segunda conversa.",
+      "A conversa é grátis, por vídeo. Traga dois candidatos: começamos pelo que mais pesa, e o mapa chega no mesmo dia.",
     );
     const steps = within(screen.getByRole("heading", { level: 1 }).closest("section")!).getAllByRole("listitem");
     expect(steps.map((s) => s.textContent)).toEqual(["1Escolha dois processoso guia abaixo ajuda", "2Preencha e toque em Enviaruns 10 minutos"]);
@@ -228,9 +228,19 @@ describe("the page: the form card", () => {
     );
   });
 
-  it("keeps the mobile WhatsApp bar away while the card is on screen", () => {
+  // Most visitors have booked already: a green "Marcar a conversa" bar would be a second, conflicting action.
+  it("has no mobile sticky WhatsApp bar, only the header's button, and no spacer left for one", () => {
     renderPage();
-    expect(document.getElementById("anote")!.querySelector("form")).toHaveAttribute("data-sticky-aside");
+    expect(document.querySelector('a[data-placement="sticky"]')).toBeNull();
+    expect(screen.queryByRole("link", { name: "Marcar a conversa" })).toBeNull();
+    expect(document.querySelector(".h-\\[var\\(--sticky-bar-h\\)\\]")).toBeNull();
+    expect(document.querySelectorAll('a[data-placement="header"]').length).toBeGreaterThan(0);
+  });
+
+  it("does not promise a length or a split of the conversation: nothing about minutes or a second one", () => {
+    renderPage();
+    const text = document.querySelector("main")!.textContent!;
+    expect(text).not.toMatch(/cinco minutos|30 minutos|segunda conversa/);
   });
 });
 
@@ -332,7 +342,10 @@ describe("sending: success", () => {
     expect(document.activeElement?.contains(title)).toBe(true);
     expect(document.querySelector("form")).toBeNull();
     expect(screen.queryByRole("button", { name: /Enviar/ })).toBeNull();
-    expect(document.getElementById("anote")).toHaveTextContent("O que você escreveu já está com a nossa equipe.");
+    expect(document.getElementById("anote")).toHaveTextContent(
+      "O que você escreveu já está com a nossa equipe. Na conversa começamos pelo processo que mais pesa, e o mapa chega no mesmo dia.",
+    );
+    expect(document.getElementById("anote")).not.toHaveTextContent(/cinco minutos|segunda conversa/);
     expect(document.getElementById("anote")).toHaveTextContent("Processo 1: orçamento de obra");
     expect(document.getElementById("anote")).toHaveTextContent("Processo 2: programação de entregas");
     expect(screen.queryByRole("alert")).toBeNull();

@@ -26,7 +26,7 @@ const useScrollOnNavigate = () => {
 };
 
 export const SiteLayout = ({ meta, children }: { meta: PageMeta; children: ReactNode }) => {
-  const { copy } = useSitePage();
+  const { copy, stickyCta } = useSitePage();
   const { pathname } = useLocation();
 
   useDocumentMeta(meta);
@@ -55,8 +55,12 @@ export const SiteLayout = ({ meta, children }: { meta: PageMeta; children: React
         {children}
       </main>
       <SiteFooter />
-      <div aria-hidden="true" className="h-[var(--sticky-bar-h)] md:hidden" />
-      <StickyWhatsAppBar />
+      {stickyCta !== null && (
+        <>
+          <div aria-hidden="true" className="h-[var(--sticky-bar-h)] md:hidden" />
+          <StickyWhatsAppBar />
+        </>
+      )}
     </div>
   );
 };

@@ -17,8 +17,8 @@ export interface SitePage {
   referral: string | null;
   /** The partner of `?ref=` as the address bar had it, cleaned to a-z, 0-9 and hyphen; "" without one. */
   ref: string;
-  /** Label of the mobile sticky bar on this page. */
-  stickyCta: string;
+  /** Label of the mobile sticky bar on this page; null when the page has none. */
+  stickyCta: string | null;
 }
 
 const SitePageContext = createContext<SitePage | null>(null);

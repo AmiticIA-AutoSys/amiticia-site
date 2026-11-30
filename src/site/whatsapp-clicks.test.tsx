@@ -29,6 +29,16 @@ beforeEach(() => {
   tracked.mockClear();
 });
 
+describe("WhatsApp buttons on /processos", () => {
+  it("are the header's only: the page carries no sticky bar of its own", () => {
+    renderAt("/processos");
+    const placements = waLinks().map((a) => a.getAttribute("data-placement"));
+    expect(placements).not.toContain("sticky");
+    expect(placements).toContain("header");
+    for (const a of waLinks()) expect(a).toHaveAttribute("href", whatsappHrefFor("br", "processos"));
+  });
+});
+
 describe.each([
   ["/", "home", ["header", "hero", "sticky", "cta"]],
   ["/wahub", "wahub", ["header", "hero", "sticky", "cta"]],

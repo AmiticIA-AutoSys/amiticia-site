@@ -63,28 +63,4 @@ describe("StickyWhatsAppBar", () => {
     });
     expect(bar(container)).not.toHaveClass("invisible");
   });
-
-  it("keeps away while any part of a data-sticky-aside block is on screen, a form being filled in", async () => {
-    vi.stubGlobal("IntersectionObserver", FakeIO);
-    const form = document.createElement("form");
-    form.setAttribute("data-sticky-aside", "");
-    document.body.append(form);
-    const { container } = renderBar();
-    expect(FakeIO.last.targets.has(form)).toBe(true);
-
-    act(() => FakeIO.last.show(form, 0.05)); // a sliver is enough, unlike a button
-    expect(bar(container)).toHaveClass("invisible");
-    act(() => FakeIO.last.show(form, 0));
-    expect(bar(container)).not.toHaveClass("invisible");
-  });
-
-  it("still needs a button to be fully visible", () => {
-    vi.stubGlobal("IntersectionObserver", FakeIO);
-    const hero = document.createElement("a");
-    hero.dataset.placement = "hero";
-    document.body.append(hero);
-    const { container } = renderBar();
-    act(() => FakeIO.last.show(hero, 0.5));
-    expect(bar(container)).not.toHaveClass("invisible");
-  });
 });

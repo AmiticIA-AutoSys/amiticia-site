@@ -140,7 +140,7 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
   if (phase === "sent" && sent) {
     return (
       <Section id="anote" className="border-t border-border/60">
-        <div ref={done} tabIndex={-1} data-sticky-aside="" className={`${cardShell} outline-none`}>
+        <div ref={done} tabIndex={-1} className={`${cardShell} outline-none`}>
           <Glow />
           <div className="relative max-w-3xl">
             <IconTile icon={CircleCheck} size="lg" />
@@ -177,7 +177,7 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
 
   return (
     <Section id="anote" className="border-t border-border/60">
-      <form noValidate onSubmit={submit} aria-busy={sending} data-sticky-aside="" className={cardShell}>
+      <form noValidate onSubmit={submit} aria-busy={sending} className={cardShell}>
         <Glow />
         <Honeypot inputRef={honeypot} />
         <div className="relative flex flex-col gap-8">
