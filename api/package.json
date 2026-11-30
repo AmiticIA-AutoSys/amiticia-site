@@ -1,0 +1,7 @@
+{
+  "name": "amiticia-site-api",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Receiver for the /processos form on amiticia.com.br. No dependencies: Node runs the TypeScript directly."
+}

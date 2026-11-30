@@ -54,6 +54,46 @@ services:
       - "traefik.http.routers.amiticia-redirect.middlewares=amiticia-https"
       - "traefik.http.middlewares.amiticia-https.redirectscheme.scheme=https"
 
+  # The /processos form's receiver (api/): mails the submission to contato@amiticia.com.br through
+  # Resend and keeps one JSON line per submission in /storage/amiticia-site/processos/processos.jsonl.
+  # Traefik sends PathPrefix(/api/) here on the site's hosts; every other path stays with nginx.
+  # Built from this checkout, so it needs no registry and deploys the same on any host.
+  # RESEND_API_KEY etc. come from deploy/.env (names in .env.example). Unset, the service still runs:
+  # it stores the submission and answers 502, and the page shows its WhatsApp fallback.
+  api:
+    build:
+      context: ../api
+    image: amiticia-site-api:local
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 128m
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - network_public
+    environment:
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      PROCESSOS_MAIL_TO: ${PROCESSOS_MAIL_TO:-}
+      PROCESSOS_MAIL_FROM: ${PROCESSOS_MAIL_FROM:-}
+    volumes:
+      # owned by uid 1000 (the image's `node` user): sudo install -d -o 1000 -g 1000 -m 750 <this path>
+      - /storage/amiticia-site/processos:/data
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=network_public"
+      - "traefik.http.routers.amiticia-api.rule=(Host(`amiticia.cc`) || Host(`www.amiticia.cc`) || Host(`amiticia.com.br`) || Host(`www.amiticia.com.br`)) && PathPrefix(`/api/`)"
+      - "traefik.http.routers.amiticia-api.entrypoints=websecure"
+      - "traefik.http.routers.amiticia-api.tls.certresolver=myresolver"
+      - "traefik.http.routers.amiticia-api.priority=200"
+      - "traefik.http.routers.amiticia-api.service=amiticia-api"
+      - "traefik.http.services.amiticia-api.loadbalancer.server.port=3001"
+      - "traefik.http.services.amiticia-api.loadbalancer.healthcheck.path=/api/health"
+      - "traefik.http.services.amiticia-api.loadbalancer.healthcheck.interval=10s"
+      - "traefik.http.services.amiticia-api.loadbalancer.healthcheck.timeout=3s"
+
 networks:
   network_public:
     external: true
