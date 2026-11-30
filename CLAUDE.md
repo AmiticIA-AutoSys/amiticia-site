@@ -44,9 +44,9 @@ Traefik on the Hostinger VPS.
 npm ci             # install deps (also installs the husky hooks)
 npm run dev        # Vite dev server on :8080 (SPA only, no prerender)
 npm run build      # client + SSR build, then prerender the market pages into dist/<market>/<path>/index.html
-npm run typecheck  # tsc --noEmit -p tsconfig.app.json
+npm run typecheck  # tsc --noEmit on the site (tsconfig.app.json) and on api/ (api/tsconfig.json)
 npm run lint       # ESLint
-npm test           # vitest (unit + component)
+npm test           # vitest: project `site` (unit + component, jsdom) and project `api` (api/, node)
 npm run e2e        # build the Docker image, run it on 127.0.0.1:${E2E_PORT:-4310}, run Playwright (both hostnames hit that one container; parallel worktrees need distinct E2E_PORT values)
 npm run shots      # same image on E2E_PORT (default 4395): phone and desktop PNGs of each market page in shots/ (narrow with --market, --page, --device)
 npm run og         # regenerate the share images public/og/br-*.jpg (rerun and commit after an h1/eyebrow change)
@@ -76,12 +76,37 @@ src/
                      loaded on demand so the market pages never download them
   entry-server.tsx   SSR entry used by the prerender
 public/og/           share images, 1200×630 JPEG ≤ 180 KB (WhatsApp drops bigger ones)
+api/                 the /processos form receiver: a Node service with no dependencies (see API)
 e2e/                 Playwright specs
 scripts/             prerender, e2e-preview, shots/ + shots.sh (PR screenshots), og/ (share images), preview-* (VPS preview stack)
 deploy/              production compose: the VPS checkout deploys from here
 deploy/preview/      throwaway preview stack (quick tunnel, noindex): see Preview stack
 .github/workflows/   deploy.yml: build → ghcr.io → SSH deploy (push to main only)
 ```
+
+## API (`/api/`)
+
+One endpoint, `POST /api/processos`, behind the `/processos` form. It lives in `api/` (no dependencies, no
+build step: Node 24 runs the TypeScript directly) and runs as the `api` service of `deploy/docker-compose.yaml`.
+Traefik sends `PathPrefix(/api/)` on the four site hosts to it (router priority 200: the site's own router has
+none and is ranked by rule length); nginx never sees `/api/`. Same origin as the page, so no CORS.
+
+- **Request.** JSON `{nome, empresa, contato, processos[1-2]{nome, vezes, pessoas, retrabalho, erro}, observacao, ref, website}`.
+  `contato` is a WhatsApp number or an e-mail; `nome`, `empresa`, `contato` and each process `nome` are required;
+  an entirely empty second process is dropped; strings are at most 500 characters and the body 16 KB.
+  `website` is the honeypot: anything in it gets `200` and nothing is sent or stored.
+- **Answers.** `200 {ok:true}`. `400 {ok:false,error:"<field>"}`, with `processos.1.nome` style for a process field and
+  `body` for bad JSON, a wrong content type or an oversized body. `429` with `Retry-After` (5 per IP per hour,
+  100 in all). `502 {ok:false,error:"delivery"}` when the mail did not go: the page then shows its WhatsApp fallback.
+  The same submission from the same IP within 10 minutes is mailed once and answered `200`.
+- **Delivery.** Resend (AmiticIA's shared account; From `nao-responda@amiticia.cc`, a verified domain) to
+  `contato@amiticia.com.br`, subject `Processos: <empresa>`, plain text only, reply-to the contact when it is an
+  e-mail. Every valid submission also appends one JSON line to `/storage/amiticia-site/processos/processos.jsonl` on
+  the host (`mail`: `sent`, `failed` or `disabled`); `sudo jq -c 'select(.mail != "sent")' <file>` lists what was
+  never mailed. That file is not in the backup set.
+- **Env** (`deploy/.env`, names in `deploy/.env.example`): `RESEND_API_KEY`, `PROCESSOS_MAIL_TO`, `PROCESSOS_MAIL_FROM`.
+  Without the key the service still runs: it stores the submission and answers `502`.
+- **Logs** (`docker logs amiticia-site-api-1`) carry ids and outcomes, never what the visitor typed.
 
 ## Testing discipline
 
@@ -90,6 +115,7 @@ Red → Green → Refactor. Which test proves which kind of change:
 | Change | Test |
 |---|---|
 | Registries, WhatsApp links, analytics, meta/head builders, copy rules (pending claims), share-image size | vitest unit |
+| The `/processos` receiver (`api/`): validation, honeypot, rate limit, duplicate guard, the mail call (mocked), the 200/400/429/502 answers over a real HTTP server; the Traefik rule for `/api/` | vitest `api/*.test.ts` (project `api`) and `src/site/deploy-routing.test.ts` |
 | Component behaviour (clicks tracked, tabs, chat final frame, reduced motion) | vitest + Testing Library |
 | Prerendered HTML, routing, nginx headers and redirects per domain, hydration, mobile overflow, CTA visibility, root redirect, axe | Playwright against the Docker image (`npm run e2e`): browsers reach `amiticia.com.br`/`amiticia.cc` through Chromium `--host-resolver-rules` (`playwright.config.ts`), `request` calls send an explicit `Host` header (`getAs` in `e2e/fixtures.ts`); `e2e/domains.spec.ts` proves both reach the right host |
 | Visual quality | build → screenshot at 360/390/768/1280/1440 → critique loop (`standards/skills/frontend-design`) |
@@ -133,6 +159,21 @@ Run them at the merge/release boundary, not in the commit gate. ⚠️ Probe `am
   The image name is written in both the workflow and the compose file: change them together.
   Builds from before the 2026-10-13 rename stay at `ghcr.io/eusoubrasileiro/amitic-ai-core`, for
   rollback only.
+- **API container** (`ssh oracle`; images are built on the host, so every compose command takes `--pull never`):
+  ```bash
+  # once: where the receiver keeps its copy, owned by the image's `node` user (uid 1000)
+  sudo install -d -o 1000 -g 1000 -m 750 /storage/amiticia-site/processos
+  # once: the Resend key, copied from Saiu no DOU's env without printing it (a leading echo, because the file may lack a final newline)
+  sudo sh -c "{ echo; grep '^RESEND_API_KEY=' /opt/amiticia/dou-busca/deploy/.env; } >> /opt/amiticia/amiticia-site/deploy/.env"
+  # every deploy of api/: build it and start it; the site container is left alone
+  cd /opt/amiticia/amiticia-site && sudo git pull --ff-only
+  cd deploy && sudo docker compose up -d --build --pull never api
+  # check: 200, then a 400 that mails nothing
+  curl -si https://amiticia.com.br/api/health | head -1
+  curl -s -X POST https://amiticia.com.br/api/processos -H 'content-type: application/json' -d '{"nome":"x"}'
+  ```
+  Rollback: `sudo docker compose stop api` (the page falls back to WhatsApp). A site image change still ships the old way
+  (build on the host, tag `latest`, `up -d --pull never`).
 - **Traefik** (`deploy/docker-compose.yaml`): the `amiticia` and `amiticia-redirect` routers carry both
   domains (and `www`); the BasicAuth `amiticia-k` router stays on `amiticia.cc` only. DNS and the
   Cloudflare rules for `.com.br` are switched by hand after a deploy.
@@ -203,6 +244,7 @@ domínio usando **containers próprios** com label Traefik `PathPrefix(/<slug>)`
 | Path | Projeto / container | Fonte |
 |---|---|---|
 | `/pibconfins` | Tesouraria PIB Confins (dashboard financeiro da igreja) | `side-projects/pibconfins-site/` |
+| `/api/` | receptor do formulário `/processos` (container `api`, deste repo; prioridade 200) | `api/` |
 
 Rotas deste SPA em `amiticia.cc`: `/` (redirect), `/k`, `/it/*` (no futuro `/en/*`), e `/br/*`, `/wahub`, `/processos`, `/patricia` (301 para `.com.br`), `/it/patricia` (301 para `/it`). Em `amiticia.com.br`: `/`, `/wahub`, `/processos`; `/patricia` é 301 para `/`. Ao adicionar uma nova rota,
 confirmar antes que o path não conflita com nenhum co-hospedado.
