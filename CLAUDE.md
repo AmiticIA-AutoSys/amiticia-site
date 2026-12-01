@@ -51,7 +51,7 @@ npm run lint       # ESLint
 npm test           # vitest: project `site` (unit + component, jsdom) and project `api` (api/, node)
 npm run e2e        # build the Docker image, run it on 127.0.0.1:${E2E_PORT:-4310}, run Playwright (both hostnames hit that one container; parallel worktrees need distinct E2E_PORT values)
 npm run shots      # same image on E2E_PORT (default 4395): phone and desktop PNGs of each market page in shots/ (narrow with --market, --page, --device)
-npm run leads -- --ssh   # who opened each /processos link, who began, who sent (reads oracle's two files, read-only); `-- <folder>` for local copies
+npm run leads -- --ssh   # who opened each /processos link, who began, who sent (oracle's leads.db through cli.ts, read-only); `-- --db <file>` for a local copy
 npm run og         # regenerate the share images public/og/br-*.jpg (rerun and commit after an h1/eyebrow change)
 bash scripts/e2e-preview-nginx.sh   # check the preview stack's nginx: noindex, no /k, robots.txt
 ```
@@ -79,7 +79,7 @@ src/
                      loaded on demand so the market pages never download them
   entry-server.tsx   SSR entry used by the prerender
 public/og/           share images, 1200×630 JPEG ≤ 180 KB (WhatsApp drops bigger ones)
-api/                 the /processos form receiver: a Node service with no dependencies (see API)
+api/                 the /processos form receiver: a Node service with no dependencies (see API); api/migrations/ holds leads.db's schema
 e2e/                 Playwright specs
 scripts/             prerender, e2e-preview, shots/ + shots.sh (PR screenshots), og/ (share images), preview-* (VPS preview stack), processos-leads.mjs (`npm run leads`), backfill-processos-opens.mjs (one-off)
 deploy/              production compose: the VPS checkout deploys from here
@@ -104,28 +104,39 @@ none and is ranked by rule length); nginx never sees `/api/`. Same origin as the
   The same submission from the same IP within 10 minutes is mailed once and answered `200`.
 - **Delivery.** Resend (AmiticIA's shared account; From `nao-responda@amiticia.cc`, a verified domain) to
   `contato@amiticia.com.br`, subject `Processos: <empresa>`, plain text only, reply-to the contact when it is an
-  e-mail. Every valid submission also appends one JSON line to `/storage/amiticia-site/processos/processos.jsonl` on
-  the host (`mail`: `sent`, `failed` or `disabled`); `sudo jq -c 'select(.mail != "sent")' <file>` lists what was
-  never mailed. That file is not in the backup set.
-- **Page events** (`POST /api/processos/evento`). JSON `{tipo: "abriu"|"comecou", nome?, empresa?, ref?}`, each text at most
+  e-mail. Every valid submission is also kept in leads.db (below) with its `mail` outcome (`sent`, `failed` or `disabled`):
+  `cli.ts export submissions` lists them.
+- **Page events** (`POST /api/processos/evento`). JSON `{tipo: "abriu"|"comecou", nome?, empresa?, ref?, canal?, wh?}`, each text at most
   200 characters, body 4 KB; `400 {error:"<field>"}`, `429` at 30 per IP and 600 in all per hour (its own allowance, apart from the
   form's), `200 {ok:true}`. The page sends `abriu` once per page load, on mount, and `comecou` once, on the first field edit
   (`navigator.sendBeacon`, a keepalive `fetch` when it refuses; silent on failure; `nome`, `empresa` and `ref` are the link's, never what
-  was typed; no cookie). Each event appends one line to `eventos.jsonl` beside `processos.jsonl`: `id`, `at`, `tipo`, `nome`,
-  `empresa`, `ref`, the salted `ip` hash, `ua` (the browser family only) and, on a line rebuilt from a log, `"origem":"log"`.
-  The first `abriu` of a lead (same nome + empresa, case and spacing ignored) in 24 h mails contato@ `Abriu o formulário: <nome> (<empresa>)`;
-  an open without `nome`, a `comecou` and a crawler (`ua` `bot`) write a line and no mail. The line never depends on the mail, and the answer
-  never waits for it. The 24 h memory is in the process: a restart can repeat one mail.
-- **Reading who opened the link.** `npm run leads -- --ssh` prints one row per lead (first and last open, opens, began, sent; the ones to
-  call, who opened and did not send, come first); `sudo tail -n 20 /storage/amiticia-site/processos/eventos.jsonl | jq .` on the host reads the raw lines.
-  nginx's access log (`docker logs amiticia-site-amiticia-1`) carries the full request line, query string included, so `GET /processos?nome=`
-  is a second record, but it lasts only until the container is recreated (every site image deploy). `scripts/backfill-processos-opens.mjs`
-  rebuilds `abriu` lines from that log: without `--write` it prints counts only (no names), with `--write --dir <folder>` it appends to
-  `eventos.jsonl` and never twice. The host has no node, so it runs in the api's image:
+  was typed; `canal` is the link's `?utm_medium=` and `wh` WaHub's 8-character `?wh=` code; no cookie). Each event is classed by its user
+  agent: `preview` (WhatsApp, facebookexternalhit and other messengers building the link's card), `bot` (crawlers, mail scanners, scripts,
+  headless browsers, `HEAD`, no agent) or `human`. The first `human` open of a lead (same nome + empresa, case and spacing ignored) in 24 h
+  mails contato@ `Abriu o formulário: <nome> (<empresa>)`; the claim is a row in leads.db, so a restart never repeats it, and a failed mail
+  keeps its claim. An open without `nome`, a `comecou`, a preview and a bot are recorded and mail nothing. The answer never waits for the mail.
+- **leads.db**, the store of record: SQLite (`node:sqlite`, built into Node 24, WAL) at `/storage/amiticia-site/processos/leads.db` on
+  the host (`/data/leads.db` in the container; `PROCESSOS_DB_FILE` overrides). Tables `lead`, `event` (`opened|started|submitted`,
+  `class`, `origin` `beacon|form|access_log`, `channel`, `link_code`), `submission` and `notification`; field names follow WaHub's
+  link tracking (wahub#1133, #1143), and `cli.ts export events` is the path into it. The schema is `api/migrations/NNNN_*.sql`, applied
+  in order at every boot and recorded in `schema_migrations` with a checksum: **never edit a shipped migration** (the boot refuses it); add
+  the next number. When a write throws, the record goes to `eventos.jsonl` or `processos.jsonl` beside it and the answer is still `200`;
+  the next boot imports those files and renames them `<name>.imported-<UTC stamp>`. `GET /api/health` answers `200` with `"db":"ok"` or
+  `"db":"error"`. Backed up daily and weekly by infra (`hosts/app/backups/cron.d/amiticia-site`, `backup-sqlite.sh`).
+- **CLI** (in the image; the host has no node): `sudo docker exec amiticia-site-api-1 node --disable-warning=ExperimentalWarning cli.ts <cmd>`
+  with `stats` (counts only, safe to paste anywhere), `export events|submissions` (JSON lines, names included) or
+  `forget "<nome>" "<empresa>"` (deletes a lead and everything about them: an LGPD request or a test row; prints counts).
+- **Reading who opened the link.** `npm run leads -- --ssh` prints one row per lead (first and last open, opens, previews, began, sent;
+  the ones to call, who opened and did not send, come first; a link only previewed means it arrived and nobody opened it).
+  nginx's access log carries the full request line, query string included, so `GET /processos?nome=` is a second record: on stdout
+  (`docker logs`, lost when the container is recreated) and in monthly files `access-YYYY-MM.log` under `/storage/amiticia-site/access-log`
+  on the host (kept 13 months by infra's cron). `scripts/backfill-processos-opens.mjs` turns log lines into `opened` events with
+  `origin` `access_log` and their class: without `--write` it prints counts only (no names), with `--write --db <file>` it records them,
+  never twice (the id is the line's hash). It runs in the api's image:
   ```bash
-  sudo docker logs amiticia-site-amiticia-1 2>&1 | sudo docker run --rm -i --pull never --user 1000 \
+  sudo cat /storage/amiticia-site/access-log/access-*.log | sudo docker run --rm -i --pull never --user 1000 \
     -v /opt/amiticia/amiticia-site:/repo:ro -v /storage/amiticia-site/processos:/data --entrypoint node amiticia-site-api:local \
-    --disable-warning=ExperimentalWarning /repo/scripts/backfill-processos-opens.mjs --dir /data   # counts only; add --write to record
+    --disable-warning=ExperimentalWarning /repo/scripts/backfill-processos-opens.mjs --db /data/leads.db   # counts only; add --write to record
   ```
 - **Env** (`deploy/.env`, names in `deploy/.env.example`): `RESEND_API_KEY`, `PROCESSOS_MAIL_TO`, `PROCESSOS_MAIL_FROM`.
   Without the key the service still runs: it stores the submission and answers `502`.
@@ -138,10 +149,10 @@ Red → Green → Refactor. Which test proves which kind of change:
 | Change | Test |
 |---|---|
 | Registries, WhatsApp links, analytics, meta/head builders, copy rules (pending claims), share-image size | vitest unit |
-| The `/processos` receiver (`api/`): validation, honeypot, rate limit, duplicate guard, the mail call (mocked), the 200/400/429/502 answers over a real HTTP server; the event route and its once-per-24-h notification; the Traefik rule for `/api/` | vitest `api/*.test.ts` (project `api`) and `src/site/deploy-routing.test.ts` |
+| The `/processos` receiver (`api/`): validation, honeypot, rate limit, duplicate guard, the mail call (mocked), the 200/400/429/502 answers over a real HTTP server; the event route, its classes and its once-per-24-h notification; leads.db (migrations, spill and import, export, forget) and the CLI; the Traefik rule for `/api/` | vitest `api/*.test.ts` (project `api`) and `src/site/deploy-routing.test.ts` |
 | The scripts over what the receiver keeps (`npm run leads`, the backfill) | vitest `scripts/*.test.ts` (project `api`) |
 | Component behaviour (clicks tracked, tabs, chat final frame, reduced motion) | vitest + Testing Library |
-| Prerendered HTML, routing, nginx headers and redirects per domain, hydration, mobile overflow, CTA visibility, root redirect, axe | Playwright against the Docker image (`npm run e2e`): browsers reach `amiticia.com.br`/`amiticia.cc` through Chromium `--host-resolver-rules` (`playwright.config.ts`), `request` calls send an explicit `Host` header (`getAs` in `e2e/fixtures.ts`); `e2e/domains.spec.ts` proves both reach the right host; `e2e/processos-eventos.spec.ts` runs the real receiver (`api/main.ts`, no Resend key, temp folder) behind the page and reads `eventos.jsonl`; `e2e/access-log.spec.ts` reads nginx's log through `E2E_CONTAINER` |
+| Prerendered HTML, routing, nginx headers and redirects per domain, hydration, mobile overflow, CTA visibility, root redirect, axe | Playwright against the Docker image (`npm run e2e`): browsers reach `amiticia.com.br`/`amiticia.cc` through Chromium `--host-resolver-rules` (`playwright.config.ts`), `request` calls send an explicit `Host` header (`getAs` in `e2e/fixtures.ts`); `e2e/domains.spec.ts` proves both reach the right host; `e2e/processos-eventos.spec.ts` runs the real receiver (`api/main.ts`, no Resend key, temp folder) behind the page and reads its leads.db through `api/cli.ts`; `e2e/access-log.spec.ts` reads nginx's log (stdout and the monthly file) through `E2E_CONTAINER` |
 | Visual quality | build → screenshot at 360/390/768/1280/1440 → critique loop (`standards/skills/frontend-design`) |
 
 A PR that changes what a visitor sees carries `npm run shots` images of the changed screens, pushed to an orphan branch `evidence/pr-<N>` and embedded in the PR body or a comment through `raw.githubusercontent.com` links.
@@ -185,15 +196,17 @@ Run them at the merge/release boundary, not in the commit gate. ⚠️ Probe `am
   rollback only.
 - **API container** (`ssh oracle`; images are built on the host, so every compose command takes `--pull never`):
   ```bash
-  # once: where the receiver keeps its copy, owned by the image's `node` user (uid 1000)
+  # once: where the receiver keeps leads.db, owned by the image's `node` user (uid 1000)
   sudo install -d -o 1000 -g 1000 -m 750 /storage/amiticia-site/processos
+  # once: nginx's monthly access-log files, owned by the site image's `nginx` user (uid 101)
+  sudo install -d -o 101 -g 101 -m 750 /storage/amiticia-site/access-log
   # once: the Resend key, copied from Saiu no DOU's env without printing it (a leading echo, because the file may lack a final newline)
   sudo sh -c "{ echo; grep '^RESEND_API_KEY=' /opt/amiticia/dou-busca/deploy/.env; } >> /opt/amiticia/amiticia-site/deploy/.env"
   # every deploy of api/: build it and start it; the site container is left alone
   cd /opt/amiticia/amiticia-site && sudo git pull --ff-only
   cd deploy && sudo docker compose up -d --build --pull never api
-  # check: 200, then a 400 that mails nothing
-  curl -si https://amiticia.com.br/api/health | head -1
+  # check: 200 with "db":"ok", then a 400 that mails nothing
+  curl -s https://amiticia.com.br/api/health
   curl -s -X POST https://amiticia.com.br/api/processos -H 'content-type: application/json' -d '{"nome":"x"}'
   ```
   Rollback: `sudo docker compose stop api` (the page falls back to WhatsApp). A site image change still ships the old way

@@ -29,6 +29,9 @@ services:
       # live amiticia-knowledge clone — read-only; nginx serves /k/data/ from here
       - /storage/knowledge:/knowledge:ro
       - /storage/amiticia-site/research-auth.conf:/etc/nginx/research-auth.conf:ro
+      # nginx's monthly access-log files (nginx.conf), kept across recreations; owned by the image's nginx
+      # user: sudo install -d -o 101 -g 101 -m 750 <this path>. Retention: infra's cron.d/amiticia-site.
+      - /storage/amiticia-site/access-log:/var/log/nginx/site
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=network_public"

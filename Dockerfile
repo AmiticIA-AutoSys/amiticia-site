@@ -15,4 +15,6 @@ RUN npm run build
 FROM nginx:alpine
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+# The monthly access-log files (nginx.conf); production bind-mounts a host dir owned by uid 101 here.
+RUN install -d -o nginx -g nginx -m 750 /var/log/nginx/site
 EXPOSE 3000
