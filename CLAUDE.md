@@ -51,6 +51,7 @@ npm run lint       # ESLint
 npm test           # vitest: project `site` (unit + component, jsdom) and project `api` (api/, node)
 npm run e2e        # build the Docker image, run it on 127.0.0.1:${E2E_PORT:-4310}, run Playwright (both hostnames hit that one container; parallel worktrees need distinct E2E_PORT values)
 npm run shots      # same image on E2E_PORT (default 4395): phone and desktop PNGs of each market page in shots/ (narrow with --market, --page, --device)
+npm run leads -- --ssh   # who opened each /processos link, who began, who sent (reads oracle's two files, read-only); `-- <folder>` for local copies
 npm run og         # regenerate the share images public/og/br-*.jpg (rerun and commit after an h1/eyebrow change)
 bash scripts/e2e-preview-nginx.sh   # check the preview stack's nginx: noindex, no /k, robots.txt
 ```
@@ -80,7 +81,7 @@ src/
 public/og/           share images, 1200×630 JPEG ≤ 180 KB (WhatsApp drops bigger ones)
 api/                 the /processos form receiver: a Node service with no dependencies (see API)
 e2e/                 Playwright specs
-scripts/             prerender, e2e-preview, shots/ + shots.sh (PR screenshots), og/ (share images), preview-* (VPS preview stack)
+scripts/             prerender, e2e-preview, shots/ + shots.sh (PR screenshots), og/ (share images), preview-* (VPS preview stack), processos-leads.mjs (`npm run leads`), backfill-processos-opens.mjs (one-off)
 deploy/              production compose: the VPS checkout deploys from here
 deploy/preview/      throwaway preview stack (quick tunnel, noindex): see Preview stack
 .github/workflows/   deploy.yml: build → ghcr.io → SSH deploy (push to main only)
@@ -88,7 +89,7 @@ deploy/preview/      throwaway preview stack (quick tunnel, noindex): see Previe
 
 ## API (`/api/`)
 
-One endpoint, `POST /api/processos`, behind the `/processos` form. It lives in `api/` (no dependencies, no
+Two routes, `POST /api/processos` (the `/processos` form) and `POST /api/processos/evento` (a visit to it). It lives in `api/` (no dependencies, no
 build step: Node 24 runs the TypeScript directly) and runs as the `api` service of `deploy/docker-compose.yaml`.
 Traefik sends `PathPrefix(/api/)` on the four site hosts to it (router priority 200: the site's own router has
 none and is ranked by rule length); nginx never sees `/api/`. Same origin as the page, so no CORS.
@@ -106,9 +107,29 @@ none and is ranked by rule length); nginx never sees `/api/`. Same origin as the
   e-mail. Every valid submission also appends one JSON line to `/storage/amiticia-site/processos/processos.jsonl` on
   the host (`mail`: `sent`, `failed` or `disabled`); `sudo jq -c 'select(.mail != "sent")' <file>` lists what was
   never mailed. That file is not in the backup set.
+- **Page events** (`POST /api/processos/evento`). JSON `{tipo: "abriu"|"comecou", nome?, empresa?, ref?}`, each text at most
+  200 characters, body 4 KB; `400 {error:"<field>"}`, `429` at 30 per IP and 600 in all per hour (its own allowance, apart from the
+  form's), `200 {ok:true}`. The page sends `abriu` once per page load, on mount, and `comecou` once, on the first field edit
+  (`navigator.sendBeacon`, a keepalive `fetch` when it refuses; silent on failure; `nome`, `empresa` and `ref` are the link's, never what
+  was typed; no cookie). Each event appends one line to `eventos.jsonl` beside `processos.jsonl`: `id`, `at`, `tipo`, `nome`,
+  `empresa`, `ref`, the salted `ip` hash, `ua` (the browser family only) and, on a line rebuilt from a log, `"origem":"log"`.
+  The first `abriu` of a lead (same nome + empresa, case and spacing ignored) in 24 h mails contato@ `Abriu o formulário: <nome> (<empresa>)`;
+  an open without `nome`, a `comecou` and a crawler (`ua` `bot`) write a line and no mail. The line never depends on the mail, and the answer
+  never waits for it. The 24 h memory is in the process: a restart can repeat one mail.
+- **Reading who opened the link.** `npm run leads -- --ssh` prints one row per lead (first and last open, opens, began, sent; the ones to
+  call, who opened and did not send, come first); `sudo tail -n 20 /storage/amiticia-site/processos/eventos.jsonl | jq .` on the host reads the raw lines.
+  nginx's access log (`docker logs amiticia-site-amiticia-1`) carries the full request line, query string included, so `GET /processos?nome=`
+  is a second record, but it lasts only until the container is recreated (every site image deploy). `scripts/backfill-processos-opens.mjs`
+  rebuilds `abriu` lines from that log: without `--write` it prints counts only (no names), with `--write --dir <folder>` it appends to
+  `eventos.jsonl` and never twice. The host has no node, so it runs in the api's image:
+  ```bash
+  sudo docker logs amiticia-site-amiticia-1 2>&1 | sudo docker run --rm -i --pull never --user 1000 \
+    -v /opt/amiticia/amiticia-site:/repo:ro -v /storage/amiticia-site/processos:/data --entrypoint node amiticia-site-api:local \
+    --disable-warning=ExperimentalWarning /repo/scripts/backfill-processos-opens.mjs --dir /data   # counts only; add --write to record
+  ```
 - **Env** (`deploy/.env`, names in `deploy/.env.example`): `RESEND_API_KEY`, `PROCESSOS_MAIL_TO`, `PROCESSOS_MAIL_FROM`.
   Without the key the service still runs: it stores the submission and answers `502`.
-- **Logs** (`docker logs amiticia-site-api-1`) carry ids and outcomes, never what the visitor typed.
+- **Logs** (`docker logs amiticia-site-api-1`) carry ids and outcomes, never what the visitor typed or what the link carried.
 
 ## Testing discipline
 
@@ -117,9 +138,10 @@ Red → Green → Refactor. Which test proves which kind of change:
 | Change | Test |
 |---|---|
 | Registries, WhatsApp links, analytics, meta/head builders, copy rules (pending claims), share-image size | vitest unit |
-| The `/processos` receiver (`api/`): validation, honeypot, rate limit, duplicate guard, the mail call (mocked), the 200/400/429/502 answers over a real HTTP server; the Traefik rule for `/api/` | vitest `api/*.test.ts` (project `api`) and `src/site/deploy-routing.test.ts` |
+| The `/processos` receiver (`api/`): validation, honeypot, rate limit, duplicate guard, the mail call (mocked), the 200/400/429/502 answers over a real HTTP server; the event route and its once-per-24-h notification; the Traefik rule for `/api/` | vitest `api/*.test.ts` (project `api`) and `src/site/deploy-routing.test.ts` |
+| The scripts over what the receiver keeps (`npm run leads`, the backfill) | vitest `scripts/*.test.ts` (project `api`) |
 | Component behaviour (clicks tracked, tabs, chat final frame, reduced motion) | vitest + Testing Library |
-| Prerendered HTML, routing, nginx headers and redirects per domain, hydration, mobile overflow, CTA visibility, root redirect, axe | Playwright against the Docker image (`npm run e2e`): browsers reach `amiticia.com.br`/`amiticia.cc` through Chromium `--host-resolver-rules` (`playwright.config.ts`), `request` calls send an explicit `Host` header (`getAs` in `e2e/fixtures.ts`); `e2e/domains.spec.ts` proves both reach the right host |
+| Prerendered HTML, routing, nginx headers and redirects per domain, hydration, mobile overflow, CTA visibility, root redirect, axe | Playwright against the Docker image (`npm run e2e`): browsers reach `amiticia.com.br`/`amiticia.cc` through Chromium `--host-resolver-rules` (`playwright.config.ts`), `request` calls send an explicit `Host` header (`getAs` in `e2e/fixtures.ts`); `e2e/domains.spec.ts` proves both reach the right host; `e2e/processos-eventos.spec.ts` runs the real receiver (`api/main.ts`, no Resend key, temp folder) behind the page and reads `eventos.jsonl`; `e2e/access-log.spec.ts` reads nginx's log through `E2E_CONTAINER` |
 | Visual quality | build → screenshot at 360/390/768/1280/1440 → critique loop (`standards/skills/frontend-design`) |
 
 A PR that changes what a visitor sees carries `npm run shots` images of the changed screens, pushed to an orphan branch `evidence/pr-<N>` and embedded in the PR body or a comment through `raw.githubusercontent.com` links.
