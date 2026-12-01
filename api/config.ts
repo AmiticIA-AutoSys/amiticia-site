@@ -8,6 +8,9 @@ export interface Config {
   /** Submissions per IP per hour, and across everybody per hour. */
   perIpMax: number;
   globalMax: number;
+  /** Page events (opened, started) per IP per hour, and across everybody per hour. Their own allowance: a lead who reloads never spends the form's. */
+  eventPerIpMax: number;
+  eventGlobalMax: number;
 }
 
 function int(raw: string | undefined, fallback: number): number {
@@ -26,5 +29,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     mailTo: env.PROCESSOS_MAIL_TO || "contato@amiticia.com.br",
     perIpMax: int(env.PROCESSOS_RATE_PER_IP, 5),
     globalMax: int(env.PROCESSOS_RATE_GLOBAL, 100),
+    eventPerIpMax: int(env.PROCESSOS_EVENT_RATE_PER_IP, 30),
+    eventGlobalMax: int(env.PROCESSOS_EVENT_RATE_GLOBAL, 600),
   };
 }

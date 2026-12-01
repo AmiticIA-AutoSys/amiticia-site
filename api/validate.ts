@@ -35,7 +35,7 @@ const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/
 const CONTROL = /\p{Cc}/gu;
 
 /** One line: control characters and runs of whitespace become a single space. */
-function oneLine(s: string): string {
+export function oneLine(s: string): string {
   return s.replace(INVISIBLE, "").replace(CONTROL, " ").replace(/\s+/g, " ").trim();
 }
 

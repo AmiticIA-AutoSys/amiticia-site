@@ -3,7 +3,7 @@ import { loadConfig } from "./config.ts";
 import { createResendMailer } from "./mail.ts";
 import { createLimiter } from "./ratelimit.ts";
 import { createApp } from "./server.ts";
-import { createFileStore } from "./store.ts";
+import { createEventStore, createFileStore } from "./store.ts";
 
 const log = (entry: Record<string, unknown>) =>
   console.log(JSON.stringify({ t: new Date().toISOString(), ...entry }));
@@ -25,8 +25,11 @@ const server = createApp({
     ? createResendMailer({ apiKey: cfg.resendApiKey, apiUrl: cfg.resendApiUrl, from: cfg.mailFrom, to: cfg.mailTo })
     : null,
   store: createFileStore(cfg.dataDir),
+  eventStore: createEventStore(cfg.dataDir),
   perIp: createLimiter({ max: cfg.perIpMax, windowMs: 60 * 60 * 1000 }),
   global: createLimiter({ max: cfg.globalMax, windowMs: 60 * 60 * 1000 }),
+  eventPerIp: createLimiter({ max: cfg.eventPerIpMax, windowMs: 60 * 60 * 1000 }),
+  eventGlobal: createLimiter({ max: cfg.eventGlobalMax, windowMs: 60 * 60 * 1000 }),
   log,
 });
 
