@@ -24,11 +24,11 @@ export default defineConfig({
         },
       },
       {
-        // The /processos receiver (api/): plain Node, no DOM, no React setup.
+        // The /processos receiver (api/) and the scripts that read what it keeps: plain Node, no DOM, no React setup.
         test: {
           name: "api",
           environment: "node",
-          include: ["api/**/*.test.ts"],
+          include: ["api/**/*.test.ts", "scripts/**/*.test.ts"],
         },
       },
     ],

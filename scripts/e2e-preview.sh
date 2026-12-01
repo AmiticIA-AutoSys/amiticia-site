@@ -28,4 +28,4 @@ for _ in $(seq 1 50); do
 done
 curl --silent --fail --output /dev/null "${base_url}/it" || { echo "e2e: container did not answer"; docker logs "$container" || true; exit 1; }
 
-E2E_BASE_URL="$base_url" npx playwright test "$@"
+E2E_BASE_URL="$base_url" E2E_CONTAINER="$container" npx playwright test "$@"

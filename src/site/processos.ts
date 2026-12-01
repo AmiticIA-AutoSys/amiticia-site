@@ -4,6 +4,7 @@
  * takes its `fetch`), so a test holds every field of what we receive.
  */
 import type { PersonFieldKey, ProcessFieldKey, ProcessosCopy } from "./copy/types";
+import { cleanRef } from "./referral";
 import { whatsappHref } from "./whatsapp";
 
 /** The address in the page's last line ("Dúvidas?"). */
@@ -292,6 +293,79 @@ export const sendProcessos = async (
     return { kind: "unavailable" };
   } finally {
     clearTimeout(timer);
+  }
+};
+
+/* ---------- Who opened the link, who began ---------- */
+
+/** Where the page reports a visit, beside the form's own endpoint. */
+export const EVENT_ENDPOINT = "/api/processos/evento";
+
+/** `abriu`: the page was opened. `comecou`: the first field was edited. */
+export type EventTipo = "abriu" | "comecou";
+
+/** What the receiver gets: the kind and what the personal link carries, never what was typed in the form. */
+export interface EventPayload {
+  tipo: EventTipo;
+  nome: string;
+  empresa: string;
+  ref: string;
+  /** The link's `?utm_medium=` (whatsapp, email, manual): how it was sent. */
+  canal: string;
+  /** WaHub's tracked-link code (`?wh=`, 8 letters and digits): who it was sent to. */
+  wh: string;
+}
+
+const WH_CODE = /^[0-9A-Za-z]{8}$/;
+
+/** The link's `?nome=` and `?empresa=` as the form pre-fills them, its `?ref=` as the form posts it, and how it was sent. */
+export const buildEvent = (tipo: EventTipo, search: string): EventPayload => {
+  const { nome = "", empresa = "" } = prefillFromSearch(search);
+  const params = new URLSearchParams(search);
+  const wh = params.get("wh") ?? "";
+  return {
+    tipo,
+    nome,
+    empresa,
+    ref: cleanRef(params.get("ref")),
+    canal: (params.get("utm_medium") ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24),
+    wh: WH_CODE.test(wh) ? wh : "",
+  };
+};
+
+export interface EventTransport {
+  /** `navigator.sendBeacon`; null for a browser without one. Unset: the browser's own. */
+  beacon?: ((url: string, data: Blob) => boolean) | null;
+  fetchImpl?: typeof fetch;
+}
+
+/**
+ * Reports a visit without ever getting in the way: `sendBeacon` first (it survives the page closing), a
+ * keepalive `fetch` when the browser has none or refuses the data. No cookie, no storage, no answer
+ * read, and any failure is swallowed: the form never knows whether the report arrived.
+ */
+export const sendEvent = (payload: EventPayload, transport: EventTransport = {}): void => {
+  try {
+    const json = JSON.stringify(payload);
+    const beacon =
+      transport.beacon === undefined
+        ? typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function"
+          ? navigator.sendBeacon.bind(navigator)
+          : null
+        : transport.beacon;
+    if (beacon) {
+      try {
+        if (beacon(EVENT_ENDPOINT, new Blob([json], { type: "application/json" }))) return;
+      } catch {
+        // Blocked or refused: the fetch below is the second try.
+      }
+    }
+    const doFetch = transport.fetchImpl ?? fetch;
+    void Promise.resolve(
+      doFetch(EVENT_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: json, keepalive: true }),
+    ).catch(() => {});
+  } catch {
+    // Nothing to do: reporting a visit is never worth a visible error.
   }
 };
 

@@ -118,7 +118,7 @@ export const processos: ProcessosCopy = {
     send: "Enviar para a AmiticIA",
     sending: "Enviando…",
     after:
-      "Seus dados são tratados conforme a LGPD (Lei 13.709/2018): usamos só para preparar a nossa conversa e responder pelo canal que você escolheu, e não compartilhamos com terceiros.",
+      "Seus dados são tratados conforme a LGPD (Lei 13.709/2018): usamos só para preparar a nossa conversa e responder pelo canal que você escolheu, e não compartilhamos com terceiros. Anotamos também quando o link que enviamos é aberto, para saber a hora de falar com você.",
     errors: {
       nome: "Falta o seu nome.",
       empresa: "Falta o nome da empresa.",
