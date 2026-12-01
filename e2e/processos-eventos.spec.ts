@@ -1,5 +1,5 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,8 +7,9 @@ import { expect, test as base } from "@playwright/test";
 import { brUrl } from "./fixtures";
 
 /**
- * Who opened the link, who began: the page against the real receiver (api/main.ts, the same code the
- * production container runs) writing the real eventos.jsonl in a temp folder. The container under test
+ * Who opened the link, who began, who sent: the page against the real receiver (api/main.ts, the same code
+ * the production container runs) writing a real leads.db in a temp folder, read back through api/cli.ts
+ * (the command production uses). The container under test
  * has only nginx, which production never asks about /api/ (Traefik does), so the browser's calls to
  * /api/ are forwarded to a receiver started here. It has no Resend key: nothing is ever mailed.
  */
@@ -23,9 +24,15 @@ const freePort = () =>
   });
 
 interface Receiver {
-  /** The lines of eventos.jsonl so far, parsed. */
+  /** `cli.ts export events|submissions` so far, parsed. */
   events: () => Promise<Record<string, unknown>[]>;
+  submissions: () => Promise<Record<string, unknown>[]>;
 }
+
+const exported = (file: string, what: "events" | "submissions") => {
+  const text = execFileSync("node", ["--disable-warning=ExperimentalWarning", "api/cli.ts", "export", what, "--db", file], { encoding: "utf8" });
+  return text.trim() ? text.trim().split("\n").map((l) => JSON.parse(l)) : [];
+};
 
 const test = base.extend<{ receiver: Receiver }>({
   receiver: async ({ page }, provide) => {
@@ -49,11 +56,10 @@ const test = base.extend<{ receiver: Receiver }>({
       await route.fulfill({ response });
     });
 
+    const file = join(dir, "leads.db");
     await provide({
-      events: async () => {
-        const text = await readFile(join(dir, "eventos.jsonl"), "utf8").catch(() => "");
-        return text.trim() ? text.trim().split("\n").map((l) => JSON.parse(l)) : [];
-      },
+      events: async () => exported(file, "events"),
+      submissions: async () => exported(file, "submissions"),
     });
 
     child.removeAllListeners("exit");
@@ -63,46 +69,75 @@ const test = base.extend<{ receiver: Receiver }>({
 });
 
 const PATH = "/processos";
-const tipos = (events: Record<string, unknown>[]) => events.map((e) => e.tipo);
+const types = (events: Record<string, unknown>[]) => events.map((e) => e.type);
+
+// Playwright's headless Chromium says "HeadlessChrome", which the receiver rightly takes for a bot: these
+// tests browse as a person's phone does. The last test keeps the headless agent to prove that.
+const PHONE_CHROME = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
 
 test.describe("amiticia.com.br/processos: who opened the link", () => {
-  test("opening a personal link writes one abriu line with the name, the company and the origin", async ({ page, receiver }) => {
-    await page.goto(brUrl(`${PATH}?nome=Teste&empresa=Exemplo&ref=bni`), { waitUntil: "networkidle" });
-    await expect.poll(async () => tipos(await receiver.events())).toEqual(["abriu"]);
+  test.use({ userAgent: PHONE_CHROME });
+
+  test("opening a personal link records one human opened event with the name, the company, the origin and the channel", async ({ page, receiver }) => {
+    await page.goto(brUrl(`${PATH}?nome=Teste&empresa=Exemplo&ref=bni&utm_medium=whatsapp&wh=aB3dE6gH`), { waitUntil: "networkidle" });
+    await expect.poll(async () => types(await receiver.events())).toEqual(["opened"]);
     const [line] = await receiver.events();
-    expect(line).toMatchObject({ tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "bni" });
+    expect(line).toMatchObject({
+      type: "opened",
+      nome: "Teste",
+      empresa: "Exemplo",
+      ref: "bni",
+      channel: "whatsapp",
+      linkCode: "aB3dE6gH",
+      uaFamily: "Chrome",
+      class: "human",
+      origin: "beacon",
+    });
     expect(line.id).toEqual(expect.any(String));
-    expect(line.ip).toMatch(/^[0-9a-f]{12}$/);
-    expect(Date.parse(line.at as string)).toBeGreaterThan(Date.now() - 60_000);
-    // nothing but the agreed fields: no cookie, no full user-agent, no address
-    expect(Object.keys(line).sort()).toEqual(["at", "empresa", "id", "ip", "nome", "ref", "tipo", "ua"]);
+    expect(Date.parse(line.occurredAt as string)).toBeGreaterThan(Date.now() - 60_000);
+    // nothing but the agreed fields (WaHub's): no cookie, no full user-agent, no address
+    expect(Object.keys(line).sort()).toEqual(
+      ["channel", "class", "empresa", "id", "leadId", "linkCode", "nome", "occurredAt", "origin", "receivedAt", "ref", "type", "uaFamily"],
+    );
   });
 
-  test("typing writes one comecou line, however much is typed, and nothing typed is in it", async ({ page, receiver }) => {
+  test("typing records one started event, however much is typed, and nothing typed is in it", async ({ page, receiver }) => {
     await page.goto(brUrl(`${PATH}?nome=Teste&empresa=Exemplo`), { waitUntil: "networkidle" });
-    await expect.poll(async () => tipos(await receiver.events())).toEqual(["abriu"]);
+    await expect.poll(async () => types(await receiver.events())).toEqual(["opened"]);
 
     await page.locator("#p1-nome").fill("orçamento de obra");
     await page.locator("#p1-casos").fill("120");
     await page.locator("#observacao").fill("segredo digitado");
-    await expect.poll(async () => tipos(await receiver.events())).toEqual(["abriu", "comecou"]);
+    await expect.poll(async () => types(await receiver.events())).toEqual(["opened", "started"]);
     await page.waitForTimeout(300);
     const events = await receiver.events();
-    expect(tipos(events)).toEqual(["abriu", "comecou"]);
+    expect(types(events)).toEqual(["opened", "started"]);
     expect(events[1]).toMatchObject({ nome: "Teste", empresa: "Exemplo" });
     expect(JSON.stringify(events)).not.toMatch(/orçamento|segredo|120/);
   });
 
-  test("a reload is a new page load: one more abriu, and the pre-fill alone is not a start", async ({ page, receiver }) => {
+  test("a reload is a new page load: one more opened, and the pre-fill alone is not a start", async ({ page, receiver }) => {
     await page.goto(brUrl(`${PATH}?nome=Teste&empresa=Exemplo`), { waitUntil: "networkidle" });
     await expect(page.locator("#nome")).toHaveValue("Teste");
     await page.reload({ waitUntil: "networkidle" });
-    await expect.poll(async () => tipos(await receiver.events())).toEqual(["abriu", "abriu"]);
+    await expect.poll(async () => types(await receiver.events())).toEqual(["opened", "opened"]);
   });
 
   test("a visit without a personal link is recorded without a name", async ({ page, receiver }) => {
     await page.goto(brUrl(PATH), { waitUntil: "networkidle" });
-    await expect.poll(async () => receiver.events()).toMatchObject([{ tipo: "abriu", nome: "", empresa: "", ref: "" }]);
+    await expect.poll(async () => receiver.events()).toMatchObject([{ type: "opened", leadId: null, nome: "", empresa: "", ref: "" }]);
+  });
+
+  test("a submission is one submission row and one submitted event of the same lead, kept even when no mail can go", async ({ page, receiver }) => {
+    await page.goto(brUrl(`${PATH}?nome=Teste&empresa=Exemplo`), { waitUntil: "networkidle" });
+    await page.locator("#contato").fill("(31) 98888-7777");
+    await page.locator("#p1-nome").fill("orçamento de obra");
+    await page.getByRole("button", { name: "Enviar para a AmiticIA" }).click();
+    await expect.poll(async () => types(await receiver.events())).toEqual(["opened", "started", "submitted"]);
+    const events = await receiver.events();
+    expect(new Set(events.map((e) => e.leadId)).size).toBe(1);
+    // No Resend key here: the receiver answers 502 (the page shows its WhatsApp fallback) and still keeps it.
+    expect(await receiver.submissions()).toMatchObject([{ mail: "disabled", nome: "Teste", empresa: "Exemplo", contato: "5531988887777" }]);
   });
 
   test("the form still sends when the receiver of events is unreachable", async ({ page, receiver }) => {
@@ -117,4 +152,9 @@ test.describe("amiticia.com.br/processos: who opened the link", () => {
     await expect(page.getByRole("heading", { name: /Recebido, Maria\./ })).toBeVisible();
     expect(await receiver.events()).toEqual([]);
   });
+});
+
+test("a headless browser's open is recorded as a bot, never as a person's", async ({ page, receiver }) => {
+  await page.goto(brUrl(`${PATH}?nome=Teste&empresa=Exemplo`), { waitUntil: "networkidle" });
+  await expect.poll(async () => receiver.events()).toMatchObject([{ type: "opened", uaFamily: "bot", class: "bot" }]);
 });

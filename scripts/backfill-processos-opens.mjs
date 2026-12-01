@@ -1,22 +1,23 @@
 #!/usr/bin/env node
-// One-off: rebuilds `abriu` lines for /processos?nome= opens that happened before the receiver recorded
-// them, from nginx's access log (the site container's stdout).
+// Rebuilds the /processos?nome= opens that reached nginx but not the receiver (before the beacon existed, or
+// with JavaScript off) from nginx's access log, into leads.db.
 //
-//   docker logs amiticia-site-amiticia-1 2>&1 | node scripts/backfill-processos-opens.mjs [--dir <folder>]
-//   ... | node scripts/backfill-processos-opens.mjs --dir /storage/amiticia-site/processos --write
+//   <access log lines> | node scripts/backfill-processos-opens.mjs [--db <leads.db>]
+//   <access log lines> | node scripts/backfill-processos-opens.mjs --db /data/leads.db --write
 //
 // Without --write it only reports counts: nothing is written and no name is printed (this repository is
-// public, and so is its CI output). With --write it appends to <folder>/eventos.jsonl, marked
-// "origem":"log". The ids come from the log line, so running it twice adds nothing the second time.
-// Host recipe (the host has no node; the receiver's image has): CLAUDE.md, "Reading who opened the link".
+// public, and so is its CI output). With --write each hit becomes an `opened` event with origin `access_log`
+// and its class: a person's browser is `human`; WhatsApp or Facebook building the link's card is `preview`;
+// a crawler is `bot`. Only `human` counts as an open anywhere. The ids come from the log line, so running it
+// twice adds nothing the second time. Host recipe (the host has no node; the api's image has): CLAUDE.md,
+// "Reading who opened the link".
 
 import { createHash, randomBytes } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { appendFile, mkdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { createReadStream, existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { leadKey, uaFamily } from "../api/events.ts";
+import { openLeadDb } from "../api/db.ts";
+import { cleanChannel, cleanLinkCode, hitClass, leadKey, uaFamily } from "../api/events.ts";
 import { cleanRef } from "../src/site/referral.ts";
 
 const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
@@ -50,12 +51,12 @@ function personOf(params) {
 }
 
 /**
- * The opens in a list of log lines. `seen` holds the ids already in eventos.jsonl. A link preview (WhatsApp
- * fetching the page when the link is sent) or a crawler is not an open: it never runs the page.
+ * Every GET /processos?nome= answered 200 in a list of log lines, as events. `seen` holds the ids already in
+ * leads.db. `aberturas` and `leads` count people's browsers only; previews and robots are counted apart.
  */
-export function opensFromLog(lines, { salt, seen }) {
-  const counts = { linhas: 0, aberturas: 0, previews: 0, jaGravadas: 0, leads: 0, de: null, ate: null };
-  const opens = [];
+export function eventsFromLog(lines, { salt, seen }) {
+  const counts = { linhas: 0, aberturas: 0, previews: 0, robos: 0, jaGravadas: 0, leads: 0, de: null, ate: null };
+  const events = [];
   const leads = new Set();
   const days = [];
   for (const line of lines) {
@@ -67,36 +68,40 @@ export function opensFromLog(lines, { salt, seen }) {
     if (url.pathname.replace(/\/$/, "") !== "/processos") continue;
     const { nome, empresa } = personOf(url.searchParams);
     if (!nome) continue;
-    const ua = uaFamily(hit.ua);
-    if (ua === "bot" || ua === "WhatsApp") {
-      counts.previews += 1;
-      continue;
+    const kind = hitClass(hit.ua, hit.method);
+    if (kind === "preview") counts.previews += 1;
+    else if (kind === "bot") counts.robos += 1;
+    else {
+      counts.aberturas += 1;
+      leads.add(leadKey(nome, empresa));
+      days.push(hit.at.slice(0, 10));
     }
-    counts.aberturas += 1;
-    leads.add(leadKey(nome, empresa));
-    days.push(hit.at.slice(0, 10));
     const id = `log-${createHash("sha256").update(line).digest("hex").slice(0, 16)}`;
     if (seen.has(id)) {
       counts.jaGravadas += 1;
       continue;
     }
-    opens.push({
+    const linkCode = cleanLinkCode(url.searchParams.get("wh"));
+    events.push({
       id,
       at: hit.at,
-      tipo: "abriu",
+      type: "opened",
       nome,
       empresa,
       ref: cleanRef(url.searchParams.get("ref")),
+      channel: cleanChannel(url.searchParams.get("utm_medium")),
+      linkCode: linkCode || null,
       ip: createHash("sha256").update(salt).update(hit.ip).digest("hex").slice(0, 12),
-      ua,
-      origem: "log",
+      ua: uaFamily(hit.ua),
+      class: kind,
+      origin: "access_log",
     });
   }
   counts.leads = leads.size;
   days.sort();
   counts.de = days[0] ?? null;
   counts.ate = days.at(-1) ?? null;
-  return { opens, counts };
+  return { events, counts };
 }
 
 async function* linesOf(files) {
@@ -104,37 +109,33 @@ async function* linesOf(files) {
   for (const stream of streams) yield* createInterface({ input: stream, crlfDelay: Infinity });
 }
 
-async function idsIn(file) {
-  const text = await readFile(file, "utf8").catch(() => "");
-  const ids = new Set();
-  for (const l of text.split("\n")) {
-    try {
-      const id = JSON.parse(l).id;
-      if (typeof id === "string") ids.add(id);
-    } catch {
-      // a torn or empty line holds no id
-    }
+/** The event ids already in the database; none when it does not exist yet (a report never creates it). */
+function idsIn(file) {
+  if (!file || !existsSync(file)) return new Set();
+  const db = openLeadDb(file, { readOnly: true });
+  try {
+    return new Set(db.exportEvents().map((e) => e.id));
+  } finally {
+    db.close();
   }
-  return ids;
 }
 
 export async function run({ argv, lines, out = console.log }) {
   const files = [];
-  let dir = null;
+  let dbFile = null;
   let write = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--write") write = true;
-    else if (argv[i] === "--dir") dir = argv[++i] ?? null;
+    else if (argv[i] === "--db") dbFile = argv[++i] ?? null;
     else files.push(argv[i]);
   }
-  if (write && !dir) throw new Error("--write needs --dir <folder>: it never picks a place by itself");
+  if (write && !dbFile) throw new Error("--write needs --db <leads.db>: it never picks a place by itself");
 
-  const target = dir ? join(dir, "eventos.jsonl") : null;
-  const seen = target ? await idsIn(target) : new Set();
+  const seen = idsIn(dbFile);
   const input = lines ?? linesOf(files);
   const all = [];
   for await (const l of input) all.push(l);
-  const { opens, counts } = opensFromLog(all, { salt: randomBytes(16), seen });
+  const { events, counts } = eventsFromLog(all, { salt: randomBytes(16), seen });
 
   out(
     [
@@ -142,20 +143,24 @@ export async function run({ argv, lines, out = console.log }) {
       `aberturas de link pessoal (GET /processos?nome=, 200, navegador): ${counts.aberturas}`,
       `leads distintos: ${counts.leads}`,
       `de ${counts.de ?? "-"} ate ${counts.ate ?? "-"}`,
-      `previews e robos deixados de fora: ${counts.previews}`,
+      `previews de link (WhatsApp, Facebook): ${counts.previews}`,
+      `robos: ${counts.robos}`,
       `ja gravadas antes: ${counts.jaGravadas}`,
-      `a gravar: ${opens.length}`,
+      `a gravar: ${events.length}`,
     ].join("\n"),
   );
   if (!write) {
-    out("Nada foi gravado. Para gravar: acrescente --write --dir <pasta do eventos.jsonl>.");
+    out("Nada foi gravado. Para gravar: acrescente --write --db <leads.db>.");
     return counts;
   }
-  if (opens.length) {
-    await mkdir(dir, { recursive: true });
-    await appendFile(target, opens.map((o) => `${JSON.stringify(o)}\n`).join(""), { mode: 0o640 });
+  const db = openLeadDb(dbFile);
+  let written = 0;
+  try {
+    for (const e of events) if (db.recordEvent(e)) written += 1;
+  } finally {
+    db.close();
   }
-  out(`Gravadas ${opens.length} linhas em ${target}.`);
+  out(`Gravados ${written} eventos em ${dbFile}.`);
   return counts;
 }
 

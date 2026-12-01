@@ -772,7 +772,7 @@ describe("the page: the open and start events", () => {
     renderPage();
     await waitFor(() => expect(input("nome").value).toBe("Teste"));
     expect(await beaconBodies(beacon)).toEqual([
-      { url: "/api/processos/evento", type: "application/json", tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "magno" },
+      { url: "/api/processos/evento", type: "application/json", tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "magno", canal: "", wh: "" },
     ]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -781,7 +781,7 @@ describe("the page: the open and start events", () => {
     const beacon = stubBeacon();
     renderPage();
     expect(await beaconBodies(beacon)).toEqual([
-      { url: "/api/processos/evento", type: "application/json", tipo: "abriu", nome: "", empresa: "", ref: "" },
+      { url: "/api/processos/evento", type: "application/json", tipo: "abriu", nome: "", empresa: "", ref: "", canal: "", wh: "" },
     ]);
   });
 

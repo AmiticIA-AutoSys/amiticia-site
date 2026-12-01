@@ -457,12 +457,19 @@ describe("the open and start events", () => {
         nome: "Teste",
         empresa: "Exemplo",
         ref: "magno",
+        canal: "",
+        wh: "",
       });
-      expect(buildEvent("comecou", "?nome=Teste")).toEqual({ tipo: "comecou", nome: "Teste", empresa: "", ref: "" });
+      expect(buildEvent("comecou", "?nome=Teste")).toEqual({ tipo: "comecou", nome: "Teste", empresa: "", ref: "", canal: "", wh: "" });
     });
 
     it("is anonymous for a visit without a personal link", () => {
-      expect(buildEvent("abriu", "")).toEqual({ tipo: "abriu", nome: "", empresa: "", ref: "" });
+      expect(buildEvent("abriu", "")).toEqual({ tipo: "abriu", nome: "", empresa: "", ref: "", canal: "", wh: "" });
+    });
+
+    it("carries the link's channel (utm_medium) and WaHub's tracked-link code (wh), when well formed", () => {
+      expect(buildEvent("abriu", "?nome=Teste&utm_medium=WhatsApp&wh=aB3dE6gH")).toMatchObject({ canal: "whatsapp", wh: "aB3dE6gH" });
+      expect(buildEvent("abriu", "?utm_medium=e%20mail!&wh=short")).toMatchObject({ canal: "email", wh: "" });
     });
 
     it("reads the link as the form's pre-fill does: trimmed, 80 characters at most, no control characters; ref cleaned", () => {
@@ -491,7 +498,7 @@ describe("the open and start events", () => {
       const [url, blob] = beacon.mock.calls[0] as [string, Blob];
       expect(url).toBe("/api/processos/evento");
       expect(blob.type).toBe("application/json");
-      expect(JSON.parse(await bodyOf(blob))).toEqual({ tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "" });
+      expect(JSON.parse(await bodyOf(blob))).toEqual({ tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "", canal: "", wh: "" });
       expect(fetchImpl).not.toHaveBeenCalled();
     });
 
@@ -507,7 +514,7 @@ describe("the open and start events", () => {
       const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
       expect(url).toBe("/api/processos/evento");
       expect(init).toMatchObject({ method: "POST", keepalive: true, headers: { "Content-Type": "application/json" } });
-      expect(JSON.parse(init.body as string)).toEqual({ tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "" });
+      expect(JSON.parse(init.body as string)).toEqual({ tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "", canal: "", wh: "" });
     });
 
     it("falls back to fetch when the browser has no beacon at all", () => {

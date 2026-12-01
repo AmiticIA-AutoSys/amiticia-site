@@ -1,9 +1,10 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { openLeadDb } from "../api/db.ts";
 // @ts-expect-error a plain .mjs script, no types
-import { opensFromLog, parseAccessLine, run } from "./backfill-processos-opens.mjs";
+import { eventsFromLog, parseAccessLine, run } from "./backfill-processos-opens.mjs";
 
 const CHROME = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36";
 const line = (path: string, over: { status?: number; ua?: string; at?: string; method?: string; xff?: string } = {}) =>
@@ -36,22 +37,28 @@ describe("parseAccessLine", () => {
   });
 });
 
-describe("opensFromLog", () => {
-  const read = (lines: string[]) => opensFromLog(lines, { salt: "s", seen: new Set() });
+describe("eventsFromLog", () => {
+  const read = (lines: string[]) => {
+    const { events, counts } = eventsFromLog(lines, { salt: "s", seen: new Set() });
+    return { all: events, opens: events.filter((e: { class: string }) => e.class === "human"), counts };
+  };
 
-  it("turns a GET /processos?nome= answered 200 into one abriu line marked origem log", () => {
-    const { opens, counts } = read([line("/processos?nome=Teste&empresa=Exemplo&ref=Magno!")]);
+  it("turns a GET /processos?nome= answered 200 into one opened event with origin access_log", () => {
+    const { opens, counts } = read([line("/processos?nome=Teste&empresa=Exemplo&ref=Magno!&utm_medium=whatsapp&wh=aB3dE6gH")]);
     expect(opens).toHaveLength(1);
     expect(opens[0]).toEqual({
       id: expect.stringMatching(/^log-[0-9a-f]{16}$/),
       at: "2026-12-01T13:27:48.000Z",
-      tipo: "abriu",
+      type: "opened",
       nome: "Teste",
       empresa: "Exemplo",
       ref: "magno",
+      channel: "whatsapp",
+      linkCode: "aB3dE6gH",
       ip: expect.stringMatching(/^[0-9a-f]{12}$/),
       ua: "Chrome",
-      origem: "log",
+      class: "human",
+      origin: "access_log",
     });
     expect(counts).toMatchObject({ linhas: 1, aberturas: 1, leads: 1 });
   });
@@ -81,14 +88,16 @@ describe("opensFromLog", () => {
     expect(counts.aberturas).toBe(0);
   });
 
-  it("does not count a link preview or a crawler as an open, and says how many it left out", () => {
-    const { opens, counts } = read([
+  it("keeps a link preview and a crawler as their own class, never as an open", () => {
+    const { all, opens, counts } = read([
       line("/processos?nome=Teste", { ua: "WhatsApp/2.24.10.80 A" }),
+      line("/processos?nome=Teste", { ua: "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)" }),
       line("/processos?nome=Teste", { ua: "Mozilla/5.0 (compatible; Googlebot/2.1)" }),
       line("/processos?nome=Ana", { ua: CHROME }),
     ]);
     expect(opens.map((o: { nome: string }) => o.nome)).toEqual(["Ana"]);
-    expect(counts).toMatchObject({ previews: 2, aberturas: 1 });
+    expect(all.map((e: { class: string }) => e.class)).toEqual(["preview", "preview", "bot", "human"]);
+    expect(counts).toMatchObject({ previews: 2, robos: 1, aberturas: 1, leads: 1 });
   });
 
   it("counts distinct leads, however the name is written", () => {
@@ -106,15 +115,15 @@ describe("opensFromLog", () => {
       line("/processos?nome=B", { at: "01/Dec/2026:13:27:48 +0000" }),
     ]);
     expect(counts).toMatchObject({ de: "2026-11-30", ate: "2026-12-01" });
-    expect(Object.keys(counts).sort()).toEqual(["aberturas", "ate", "de", "jaGravadas", "leads", "linhas", "previews"]);
+    expect(Object.keys(counts).sort()).toEqual(["aberturas", "ate", "de", "jaGravadas", "leads", "linhas", "previews", "robos"]);
   });
 
-  it("gives the same line the same id every run, and skips the ids already in eventos.jsonl", () => {
+  it("gives the same line the same id every run, and skips the ids already in leads.db", () => {
     const first = read([line("/processos?nome=Teste")]);
     const again = read([line("/processos?nome=Teste")]);
     expect(again.opens[0].id).toBe(first.opens[0].id);
-    const skipped = opensFromLog([line("/processos?nome=Teste")], { salt: "s", seen: new Set([first.opens[0].id]) });
-    expect(skipped.opens).toEqual([]);
+    const skipped = eventsFromLog([line("/processos?nome=Teste")], { salt: "s", seen: new Set([first.opens[0].id]) });
+    expect(skipped.events).toEqual([]);
     expect(skipped.counts.jaGravadas).toBe(1);
   });
 
@@ -142,32 +151,42 @@ describe("run", () => {
   };
   const lines = [line("/processos?nome=Teste&empresa=Exemplo"), line("/processos?nome=Ana&empresa=Beta"), line("/")];
 
-  it("without --write only reports: it prints counts and writes no file", async () => {
+  it("without --write only reports: it prints counts and creates no database", async () => {
     const dir = await tmp();
     const out: string[] = [];
-    await run({ argv: ["--dir", dir], lines, out: (s: string) => out.push(s) });
-    expect(await readFile(join(dir, "eventos.jsonl"), "utf8").catch(() => null)).toBeNull();
+    await run({ argv: ["--db", join(dir, "leads.db")], lines, out: (s: string) => out.push(s) });
+    await expect(access(join(dir, "leads.db"))).rejects.toThrow();
     const printed = out.join("\n");
     expect(printed).toMatch(/aberturas/);
     expect(printed).toMatch(/--write/);
     expect(printed).not.toMatch(/Teste|Exemplo|Ana|Beta/);
   });
 
-  it("with --write appends the lines to <dir>/eventos.jsonl, and a second run adds nothing", async () => {
+  it("with --write records the events in leads.db, and a second run adds nothing", async () => {
     const dir = await tmp();
-    await run({ argv: ["--dir", dir, "--write"], lines, out: () => {} });
-    const text = await readFile(join(dir, "eventos.jsonl"), "utf8");
-    const written = text.trim().split("\n").map((l) => JSON.parse(l));
-    expect(written.map((w) => [w.tipo, w.nome, w.origem])).toEqual([
-      ["abriu", "Teste", "log"],
-      ["abriu", "Ana", "log"],
-    ]);
+    const file = join(dir, "leads.db");
+    const preview = line("/processos?nome=Teste&empresa=Exemplo", { ua: "WhatsApp/2.24.10.80 A", at: "01/Dec/2026:13:27:40 +0000" });
+    await run({ argv: ["--db", file, "--write"], lines: [preview, ...lines], out: () => {} });
+    const db = openLeadDb(file);
+    try {
+      expect(db.exportEvents().map((e) => [e.type, e.nome, e.class, e.origin])).toEqual([
+        ["opened", "Teste", "preview", "access_log"],
+        ["opened", "Teste", "human", "access_log"],
+        ["opened", "Ana", "human", "access_log"],
+      ]);
+    } finally {
+      db.close();
+    }
 
-    await run({ argv: ["--dir", dir, "--write"], lines, out: () => {} });
-    expect((await readFile(join(dir, "eventos.jsonl"), "utf8")).trim().split("\n")).toHaveLength(2);
+    const out: string[] = [];
+    await run({ argv: ["--db", file, "--write"], lines: [preview, ...lines], out: (s: string) => out.push(s) });
+    expect(out.join("\n")).toMatch(/ja gravadas antes: 3/);
+    const again = openLeadDb(file);
+    expect(again.stats().events).toBe(3);
+    again.close();
   });
 
-  it("refuses --write without a folder, so a run can never land somewhere by surprise", async () => {
-    await expect(run({ argv: ["--write"], lines, out: () => {} })).rejects.toThrow(/--dir/);
+  it("refuses --write without a database, so a run can never land somewhere by surprise", async () => {
+    await expect(run({ argv: ["--write"], lines, out: () => {} })).rejects.toThrow(/--db/);
   });
 });

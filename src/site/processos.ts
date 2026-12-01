@@ -310,12 +310,27 @@ export interface EventPayload {
   nome: string;
   empresa: string;
   ref: string;
+  /** The link's `?utm_medium=` (whatsapp, email, manual): how it was sent. */
+  canal: string;
+  /** WaHub's tracked-link code (`?wh=`, 8 letters and digits): who it was sent to. */
+  wh: string;
 }
 
-/** The link's `?nome=` and `?empresa=` as the form pre-fills them, and its `?ref=` as the form posts it. */
+const WH_CODE = /^[0-9A-Za-z]{8}$/;
+
+/** The link's `?nome=` and `?empresa=` as the form pre-fills them, its `?ref=` as the form posts it, and how it was sent. */
 export const buildEvent = (tipo: EventTipo, search: string): EventPayload => {
   const { nome = "", empresa = "" } = prefillFromSearch(search);
-  return { tipo, nome, empresa, ref: cleanRef(new URLSearchParams(search).get("ref")) };
+  const params = new URLSearchParams(search);
+  const wh = params.get("wh") ?? "";
+  return {
+    tipo,
+    nome,
+    empresa,
+    ref: cleanRef(params.get("ref")),
+    canal: (params.get("utm_medium") ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24),
+    wh: WH_CODE.test(wh) ? wh : "",
+  };
 };
 
 export interface EventTransport {
