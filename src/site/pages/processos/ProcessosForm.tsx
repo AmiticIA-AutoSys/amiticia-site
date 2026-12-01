@@ -21,6 +21,8 @@ import {
   maskWhatsapp,
   processesMessage,
   processesWhatsappHref,
+  buildEvent,
+  sendEvent,
   sendProcessos,
   validate,
   type Channel,
@@ -77,6 +79,15 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
   const honeypot = useRef<HTMLInputElement>(null);
   const sendButton = useRef<HTMLButtonElement>(null);
   const done = useRef<HTMLDivElement>(null);
+  // One report of each kind per page load: a re-render, or the double effect of development, never repeats one.
+  const opened = useRef(false);
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    sendEvent(buildEvent("abriu", window.location.search));
+  }, []);
 
   useEffect(() => {
     let stored: unknown = null;
@@ -96,6 +107,10 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
   }, [phase]);
 
   const update = (next: FormValues, fixed: string) => {
+    if (!started.current) {
+      started.current = true;
+      sendEvent(buildEvent("comecou", window.location.search));
+    }
     setValues(next);
     save(next);
     if (fixed in errors) {

@@ -147,7 +147,7 @@ describe("the page: the form card", () => {
     expect(fallback()).toBeNull();
     expect(document.querySelectorAll('a[data-placement="form"]')).toHaveLength(0);
     expect(document.querySelector("main")).toHaveTextContent(
-      "Seus dados são tratados conforme a LGPD (Lei 13.709/2018): usamos só para preparar a nossa conversa e responder pelo canal que você escolheu, e não compartilhamos com terceiros.",
+      "Seus dados são tratados conforme a LGPD (Lei 13.709/2018): usamos só para preparar a nossa conversa e responder pelo canal que você escolheu, e não compartilhamos com terceiros. Anotamos também quando o link que enviamos é aberto, para saber a hora de falar com você.",
     );
     expect(document.querySelector("main")).not.toHaveTextContent(/Chega para a nossa equipe|Só a nossa equipe lê/);
   });
@@ -744,5 +744,112 @@ describe("the page: the browser's storage", () => {
     press();
     await screen.findByRole("heading", { name: /Recebido, Maria\./ });
     expect(posted(fetchMock)).toEqual(POSTED);
+  });
+});
+
+describe("the page: the open and start events", () => {
+  const beaconBodies = (beacon: ReturnType<typeof vi.fn>) =>
+    Promise.all(
+      beacon.mock.calls.map(
+        ([url, blob]: [string, Blob]) =>
+          new Promise<unknown>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve({ url, type: blob.type, ...JSON.parse(String(reader.result)) });
+            reader.readAsText(blob);
+          }),
+      ),
+    );
+  const stubBeacon = (impl: (url: string, data: Blob) => boolean = () => true) => {
+    const beacon = vi.fn(impl);
+    Object.defineProperty(navigator, "sendBeacon", { configurable: true, writable: true, value: beacon });
+    return beacon;
+  };
+
+  it("sends one abriu on mount with the name and the company from the link, and nothing typed", async () => {
+    window.history.replaceState(null, "", "/processos?nome=Teste&empresa=Exemplo&ref=Magno!");
+    const beacon = stubBeacon();
+    const fetchMock = mockFetch();
+    renderPage();
+    await waitFor(() => expect(input("nome").value).toBe("Teste"));
+    expect(await beaconBodies(beacon)).toEqual([
+      { url: "/api/processos/evento", type: "application/json", tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "magno" },
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends an abriu without a name for a visit without a personal link", async () => {
+    const beacon = stubBeacon();
+    renderPage();
+    expect(await beaconBodies(beacon)).toEqual([
+      { url: "/api/processos/evento", type: "application/json", tipo: "abriu", nome: "", empresa: "", ref: "" },
+    ]);
+  });
+
+  it("sends it once per page load: a re-render does not repeat it", async () => {
+    const beacon = stubBeacon();
+    const { rerender } = renderPage();
+    rerender(
+      <MemoryRouter initialEntries={["/processos"]} future={routerFuture}>
+        <SiteRoutes />
+      </MemoryRouter>,
+    );
+    type("nome", "Maria");
+    expect(beacon).toHaveBeenCalledTimes(2); // abriu + comecou, not abriu twice
+    expect((await beaconBodies(beacon)).map((b) => (b as { tipo: string }).tipo)).toEqual(["abriu", "comecou"]);
+  });
+
+  it("sends comecou once, on the first edit, with the link's identity and not what was typed", async () => {
+    window.history.replaceState(null, "", "/processos?nome=Teste&empresa=Exemplo");
+    const beacon = stubBeacon();
+    renderPage();
+    await waitFor(() => expect(input("nome").value).toBe("Teste"));
+    expect(beacon).toHaveBeenCalledTimes(1); // the pre-fill is not an edit
+
+    type("p1-nome", "orçamento de obra");
+    type("p1-casos", "120");
+    type("observacao", "algo");
+    const sent = (await beaconBodies(beacon)) as { tipo: string; nome: string; empresa: string }[];
+    expect(sent.map((b) => b.tipo)).toEqual(["abriu", "comecou"]);
+    expect(sent[1]).toMatchObject({ nome: "Teste", empresa: "Exemplo" });
+    expect(JSON.stringify(sent)).not.toContain("orçamento");
+    expect(JSON.stringify(sent)).not.toContain("120");
+  });
+
+  it("counts the contact field and the channel switch as starting too", async () => {
+    const beacon = stubBeacon();
+    renderPage();
+    choose("E-mail");
+    expect(beacon).toHaveBeenCalledTimes(2);
+  });
+
+  it("never blocks the form: the beacon and the fallback both failing, the send still goes", async () => {
+    window.history.replaceState(null, "", "/processos?nome=Maria%20Souza&empresa=Construtora%20Alfa");
+    stubBeacon(() => {
+      throw new Error("blocked");
+    });
+    const fetchMock = vi.fn((url: string) =>
+      url === "/api/processos/evento" ? Promise.reject(new Error("offline")) : Promise.resolve(answer(200, { ok: true })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    await waitFor(() => expect(input("nome").value).toBe("Maria Souza"));
+    type("contato", "(31) 98888-7777");
+    type("p1-nome", "orçamento de obra");
+    press();
+    await screen.findByRole("heading", { name: /Recebido, Maria/ });
+    const urls = fetchMock.mock.calls.map((c) => c[0]);
+    expect(urls.filter((u) => u === "/api/processos")).toHaveLength(1);
+    expect(urls.filter((u) => u === "/api/processos/evento").length).toBeGreaterThan(0);
+  });
+
+  it("does not add a field or a cookie to what the form posts", async () => {
+    stubBeacon();
+    const fetchMock = mockFetch(answer(200, { ok: true }));
+    renderPage();
+    fillAll();
+    press();
+    await screen.findByRole("heading", { name: /Recebido, Maria/ });
+    expect(posted(fetchMock)).toEqual(POSTED);
+    expect(document.cookie).toBe("");
   });
 });

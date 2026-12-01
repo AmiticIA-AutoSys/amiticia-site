@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { brCopy } from "./copy/br";
 import {
   ENDPOINT,
+  EVENT_ENDPOINT,
+  buildEvent,
   buildPayload,
   channelOf,
   contactShown,
@@ -20,6 +22,7 @@ import {
   processesText,
   processesWhatsappHref,
   sanitizeValues,
+  sendEvent,
   sendProcessos,
   validate,
   whatsappDigits,
@@ -439,5 +442,99 @@ describe("what comes back from the browser's storage", () => {
   it("names the inputs after the process and the field", () => {
     expect(fieldId(2, "erro")).toBe("p2-erro");
     expect(Object.keys(emptyValues())).toHaveLength(16);
+  });
+});
+
+describe("the open and start events", () => {
+  it("posts to /api/processos/evento, beside the form's own endpoint", () => {
+    expect(EVENT_ENDPOINT).toBe("/api/processos/evento");
+  });
+
+  describe("buildEvent", () => {
+    it("carries the kind and what the personal link carries: nome, empresa and ref", () => {
+      expect(buildEvent("abriu", "?nome=Teste&empresa=Exemplo&ref=magno")).toEqual({
+        tipo: "abriu",
+        nome: "Teste",
+        empresa: "Exemplo",
+        ref: "magno",
+      });
+      expect(buildEvent("comecou", "?nome=Teste")).toEqual({ tipo: "comecou", nome: "Teste", empresa: "", ref: "" });
+    });
+
+    it("is anonymous for a visit without a personal link", () => {
+      expect(buildEvent("abriu", "")).toEqual({ tipo: "abriu", nome: "", empresa: "", ref: "" });
+    });
+
+    it("reads the link as the form's pre-fill does: trimmed, 80 characters at most, no control characters; ref cleaned", () => {
+      const e = buildEvent("abriu", `?nome=${encodeURIComponent("  Maria\nSouza ")}&empresa=${"a".repeat(200)}&ref=Magno!`);
+      expect(e.nome).toBe("Maria Souza");
+      expect(e.empresa).toHaveLength(80);
+      expect(e.ref).toBe("magno");
+    });
+  });
+
+  describe("sendEvent", () => {
+    const event = buildEvent("abriu", "?nome=Teste&empresa=Exemplo");
+    const bodyOf = (blob: Blob) =>
+      new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(blob);
+      });
+
+    it("hands the JSON to the beacon as application/json, and uses nothing else when it takes it", async () => {
+      const beacon = vi.fn().mockReturnValue(true);
+      const fetchImpl = vi.fn();
+      sendEvent(event, { beacon, fetchImpl });
+      expect(beacon).toHaveBeenCalledTimes(1);
+      const [url, blob] = beacon.mock.calls[0] as [string, Blob];
+      expect(url).toBe("/api/processos/evento");
+      expect(blob.type).toBe("application/json");
+      expect(JSON.parse(await bodyOf(blob))).toEqual({ tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "" });
+      expect(fetchImpl).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["refuses the data", () => false],
+      ["throws", () => {
+        throw new Error("blocked");
+      }],
+    ])("falls back to a keepalive fetch when the beacon %s", (_, beacon) => {
+      const fetchImpl = vi.fn().mockResolvedValue(new Response("{}"));
+      sendEvent(event, { beacon, fetchImpl });
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe("/api/processos/evento");
+      expect(init).toMatchObject({ method: "POST", keepalive: true, headers: { "Content-Type": "application/json" } });
+      expect(JSON.parse(init.body as string)).toEqual({ tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "" });
+    });
+
+    it("falls back to fetch when the browser has no beacon at all", () => {
+      const fetchImpl = vi.fn().mockResolvedValue(new Response("{}"));
+      sendEvent(event, { beacon: null, fetchImpl });
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    });
+
+    it("is silent when everything fails: no throw, no unhandled rejection", async () => {
+      const unhandled = vi.fn();
+      process.on("unhandledRejection", unhandled);
+      expect(() =>
+        sendEvent(event, { beacon: () => { throw new Error("x"); }, fetchImpl: () => Promise.reject(new Error("offline")) }),
+      ).not.toThrow();
+      expect(() =>
+        sendEvent(event, { beacon: null, fetchImpl: () => { throw new Error("sync"); } }),
+      ).not.toThrow();
+      await new Promise((r) => setTimeout(r, 10));
+      process.off("unhandledRejection", unhandled);
+      expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it("does not touch cookies or storage", () => {
+      const cookie = vi.spyOn(document, "cookie", "set");
+      sendEvent(event, { beacon: () => true });
+      expect(cookie).not.toHaveBeenCalled();
+      cookie.mockRestore();
+    });
   });
 });
