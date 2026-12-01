@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EVENT_MAX_FIELD, eventMailSubject, eventMailText, leadKey, uaFamily, validateEvent } from "./events.ts";
+import { EVENT_MAX_FIELD, eventMailSubject, eventMailText, hitClass, leadKey, uaFamily, validateEvent } from "./events.ts";
 import type { ParsedEvent } from "./events.ts";
 
 const invalid = (body: unknown): string => {
@@ -12,12 +12,25 @@ describe("validateEvent", () => {
   it("accepts the two kinds, with or without the lead's name", () => {
     expect(validateEvent({ tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "bni" })).toEqual({
       kind: "ok",
-      event: { tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "bni" },
+      event: { tipo: "abriu", nome: "Teste", empresa: "Exemplo", ref: "bni", canal: "", wh: "" },
     });
     expect(validateEvent({ tipo: "comecou" })).toEqual({
       kind: "ok",
-      event: { tipo: "comecou", nome: "", empresa: "", ref: "" },
+      event: { tipo: "comecou", nome: "", empresa: "", ref: "", canal: "", wh: "" },
     });
+  });
+
+  it("carries the link's channel (utm_medium) and WaHub code, cleaned", () => {
+    expect(validateEvent({ tipo: "abriu", canal: " WhatsApp ", wh: "aB3dE6gH" })).toMatchObject({
+      kind: "ok",
+      event: { canal: "whatsapp", wh: "aB3dE6gH" },
+    });
+    expect(validateEvent({ tipo: "abriu", canal: "e-mail<script>", wh: "short" })).toMatchObject({
+      kind: "ok",
+      event: { canal: "e-mailscript", wh: "" },
+    });
+    expect(invalid({ tipo: "abriu", canal: 3 })).toBe("canal");
+    expect(invalid({ tipo: "abriu", wh: "x".repeat(EVENT_MAX_FIELD + 1) })).toBe("wh");
   });
 
   it("rejects a missing or unknown tipo, naming the field", () => {
@@ -59,6 +72,7 @@ describe("uaFamily", () => {
     ["Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0", "Firefox"],
     ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36 Edg/126.0", "Edge"],
     ["WhatsApp/2.24.10.80 A", "WhatsApp"],
+    ["facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", "Facebook"],
     ["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "bot"],
     ["curl/8.18.0", "bot"],
     ["HeadlessChrome/126.0", "bot"],
@@ -70,6 +84,27 @@ describe("uaFamily", () => {
 
   it("never returns more than the family: no version, no device", () => {
     expect(uaFamily("Mozilla/5.0 (Linux; Android 14; SM-S918B) Chrome/126.0.6478.71 Mobile Safari/537.36")).toBe("Chrome");
+  });
+});
+
+describe("hitClass", () => {
+  it.each([
+    ["Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36", "GET", "human"],
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1", "POST", "human"],
+    ["WhatsApp/2.24.10.80 A", "GET", "preview"],
+    ["facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", "GET", "preview"],
+    ["TelegramBot (like TwitterBot)", "GET", "preview"],
+    ["Mozilla/5.0 (Windows NT 5.1; rv:11.0) Gecko Firefox/11.0 (via ggpht.com GoogleImageProxy)", "GET", "preview"],
+    ["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "GET", "bot"],
+    ["Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)", "GET", "bot"],
+    ["Microsoft Office/16.0 (Windows NT 10.0; Microsoft Outlook 16.0.17)", "GET", "bot"],
+    ["curl/8.18.0", "GET", "bot"],
+    ["Mozilla/5.0 HeadlessChrome/126.0 Safari/537.36", "POST", "bot"],
+    ["Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36", "HEAD", "bot"],
+    ["", "GET", "bot"],
+    [undefined, "GET", "bot"],
+  ])("%s %s -> %s", (ua, method, cls) => {
+    expect(hitClass(ua, method)).toBe(cls);
   });
 });
 

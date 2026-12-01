@@ -1,6 +1,6 @@
-// The local copy of every submission: one JSON line each, so nothing is lost when the mail is not
-// delivered. Read it on the host:  sudo tail -n 20 /storage/amiticia-site/processos/processos.jsonl | jq .
-// Beside it, eventos.jsonl: one line per time a lead's link was opened or its form started.
+// What the receiver keeps, as records. The store of record is leads.db (db.ts); these JSONL files are its
+// spill: when a database write throws, the record is appended here instead and the next boot imports it
+// (db.ts importSpill), so an acknowledged open or submission is never lost.
 
 import { appendFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -15,6 +15,8 @@ export interface StoredRecord {
   ip: string;
   mail: MailOutcome;
   mailError?: string;
+  /** The browser family of the submitting browser (events.ts uaFamily). */
+  ua?: string;
   submission: Submission;
 }
 
@@ -30,22 +32,35 @@ export function createFileStore(dir: string): Store {
   };
 }
 
-export type EventTipo = "abriu" | "comecou";
+/** The page's two reports. A submission is the third kind of event, written by db.ts from its StoredRecord. */
+export type PageEventType = "opened" | "started";
+export type EventType = PageEventType | "submitted";
 
-/** One time a visitor opened /processos or began to fill it. Same salted ip hash as StoredRecord. */
+/** human: a person's browser. preview: a messenger building the link's card (WhatsApp). bot: anything else automated. */
+export type HitClass = "human" | "preview" | "bot";
+
+/** How the event reached us: the page's beacon, the form, or a line of nginx's access log (the backfill). */
+export type EventOrigin = "beacon" | "form" | "access_log";
+
+/** One time a visitor opened /processos or began to fill it. Field names follow WaHub (#1143). */
 export interface EventRecord {
   id: string;
+  /** When it happened (ISO 8601 UTC). */
   at: string;
-  tipo: EventTipo;
+  type: PageEventType;
   /** What the link carried (`?nome=`, `?empresa=`); "" for a visitor who came without a personal link. */
   nome: string;
   empresa: string;
   ref: string;
+  /** `?utm_medium=` of the link (whatsapp, email, manual); "" when it had none. */
+  channel: string;
+  /** WaHub's tracked-link code (`?wh=`), or null. */
+  linkCode: string | null;
   ip: string;
   /** The browser family only (Chrome, Safari, WhatsApp, bot...): no version, no device. */
   ua: string;
-  /** "log" on a line rebuilt from the web server's access log (scripts/backfill-processos-opens.mjs). */
-  origem?: "log";
+  class: HitClass;
+  origin: EventOrigin;
 }
 
 export type EventStore = (record: EventRecord) => Promise<void>;
@@ -56,5 +71,17 @@ export function createEventStore(dir: string): EventStore {
   return async (record) => {
     await mkdir(dir, { recursive: true });
     await appendFile(join(dir, EVENTS_FILE_NAME), `${JSON.stringify(record)}\n`, { mode: 0o640 });
+  };
+}
+
+/** The database first; the file when the database throws. Rejects only when both fail. */
+export function withSpill<T>(primary: (r: T) => Promise<void> | void, spill: (r: T) => Promise<void>, onSpill: () => void): (r: T) => Promise<void> {
+  return async (record) => {
+    try {
+      await primary(record);
+    } catch {
+      onSpill();
+      await spill(record);
+    }
   };
 }

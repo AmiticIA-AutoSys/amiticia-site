@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MailError } from "./mail.ts";
 import type { MailMessage } from "./mail.ts";
+import { openLeadDb, storesFor } from "./db.ts";
+import type { LeadDb } from "./db.ts";
 import { createLimiter } from "./ratelimit.ts";
 import { createApp } from "./server.ts";
 import type { Deps } from "./server.ts";
@@ -293,14 +295,23 @@ describe("POST /api/processos/evento", () => {
       {
         id: "id-1",
         at: new Date(1_795_000_000_000).toISOString(),
-        tipo: "abriu",
+        type: "opened",
         nome: "Teste",
         empresa: "Exemplo",
         ref: "bni",
+        channel: "",
+        linkCode: null,
         ip: expect.stringMatching(/^[0-9a-f]{12}$/),
         ua: "Chrome",
+        class: "human",
+        origin: "beacon",
       },
     ]);
+  });
+
+  it("carries the link's channel and WaHub code", async () => {
+    await postEvent(abriu({ canal: "whatsapp", wh: "aB3dE6gH" }), { "user-agent": CHROME });
+    expect(events[0]).toMatchObject({ channel: "whatsapp", linkCode: "aB3dE6gH" });
   });
 
   it("stores the user-agent family only, never the whole header", async () => {
@@ -321,9 +332,9 @@ describe("POST /api/processos/evento", () => {
   it("records an anonymous open and a started form without a name", async () => {
     expect((await postEvent({ tipo: "abriu" })).status).toBe(200);
     expect((await postEvent({ tipo: "comecou" })).status).toBe(200);
-    expect(events.map((e) => [e.tipo, e.nome, e.empresa])).toEqual([
-      ["abriu", "", ""],
-      ["comecou", "", ""],
+    expect(events.map((e) => [e.type, e.nome, e.empresa])).toEqual([
+      ["opened", "", ""],
+      ["started", "", ""],
     ]);
   });
 
@@ -456,7 +467,32 @@ describe("POST /api/processos/evento", () => {
       await postEvent(abriu(), { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" });
       await new Promise((r) => setTimeout(r, 30));
       expect(sent).toHaveLength(0);
-      expect(events).toMatchObject([{ ua: "bot" }]);
+      expect(events).toMatchObject([{ ua: "bot", class: "bot" }]);
+    });
+
+    it("does not mail for a link preview, and marks it as one", async () => {
+      await postEvent(abriu(), { "user-agent": "WhatsApp/2.24.10.80 A" });
+      await postEvent(abriu(), { "user-agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)" });
+      await new Promise((r) => setTimeout(r, 30));
+      expect(sent).toHaveLength(0);
+      expect(events.map((e) => e.class)).toEqual(["preview", "preview"]);
+    });
+
+    it("still mails once per lead while the claims cannot be stored", async () => {
+      await new Promise((r) => server.close(r));
+      await start({
+        notices: {
+          claim: () => {
+            throw new Error("SQLITE_BUSY");
+          },
+          settle: () => {},
+        },
+      });
+      await postEvent(abriu());
+      await postEvent(abriu());
+      await vi.waitFor(() => expect(sent).toHaveLength(1));
+      await new Promise((r) => setTimeout(r, 30));
+      expect(sent).toHaveLength(1);
     });
 
     it("writes the line and answers 200 when the mail fails, and does not retry for the same lead", async () => {
@@ -514,7 +550,15 @@ describe("other routes", () => {
   it("answers the health check", async () => {
     const res = await fetch(`${base}/api/health`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true });
+    expect(await res.json()).toEqual({ ok: true, db: "ok" });
+  });
+
+  it("says when the database is failing, and still answers 200 so the page keeps its route", async () => {
+    await new Promise((r) => server.close(r));
+    await start({ dbHealthy: () => false });
+    const res = await fetch(`${base}/api/health`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, db: "error" });
   });
 
   it("answers 405 to anything but POST on the form route", async () => {
@@ -580,10 +624,69 @@ describe("with the real event store", () => {
     await vi.waitFor(() => expect(sent).toHaveLength(1));
 
     const lines = (await readFile(join(dir, EVENTS_FILE_NAME), "utf8")).trim().split("\n").map((l) => JSON.parse(l));
-    expect(lines.map((l) => [l.tipo, l.nome, l.empresa, l.ua])).toEqual([
-      ["abriu", "Teste", "Exemplo", "Chrome"],
-      ["comecou", "Teste", "Exemplo", "Chrome"],
+    expect(lines.map((l) => [l.type, l.nome, l.empresa, l.ua])).toEqual([
+      ["opened", "Teste", "Exemplo", "Chrome"],
+      ["started", "Teste", "Exemplo", "Chrome"],
     ]);
     expect(lines[0].at).toBe(new Date(1_795_000_000_000).toISOString());
+  });
+});
+
+describe("with leads.db, wired as main.ts wires it", () => {
+  let dir: string;
+  let db: LeadDb;
+  let ids = 0;
+  const wire = async () => {
+    db = openLeadDb(join(dir, "leads.db"));
+    await new Promise((r) => server.close(r));
+    // Unique ids, as randomUUID gives in production: the default test ids repeat on purpose elsewhere.
+    await start({ ...storesFor(db, dir, (e) => logs.push(e)), newId: () => `w-${++ids}` });
+  };
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "leads-api-"));
+    await wire();
+  });
+  afterEach(async () => {
+    db.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("records an open, a start and a submission of the same lead", async () => {
+    await postEvent(abriu({ nome: "Maria Souza", empresa: "Construtora Alfa", canal: "whatsapp" }), { "user-agent": CHROME });
+    await postEvent(abriu({ tipo: "comecou", nome: "Maria Souza", empresa: "Construtora Alfa" }), { "user-agent": CHROME });
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect((await post(body())).status).toBe(200);
+    expect(db.stats()).toMatchObject({ leads: 1, events: 3, submissions: 1, byClass: { human: 3 } });
+    expect(db.exportEvents().map((e) => [e.type, e.channel, e.origin])).toEqual([
+      ["opened", "whatsapp", "beacon"],
+      ["started", "", "beacon"],
+      ["submitted", "", "form"],
+    ]);
+    expect(db.exportSubmissions()[0]).toMatchObject({ mail: "sent", contato: "maria@alfa.com.br" });
+  });
+
+  it("keeps the 24-hour mail claim across a restart", async () => {
+    await postEvent(abriu());
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    await vi.waitFor(() => expect(db.stats().notifications.sent).toBe(1));
+    db.close();
+    await wire();
+    ticks = 3600_000;
+    await postEvent(abriu());
+    await new Promise((r) => setTimeout(r, 30));
+    expect(sent).toHaveLength(1);
+    expect(db.stats().byType.opened).toBe(2);
+  });
+
+  it("spills to eventos.jsonl when the database fails, answers 200, and the next boot imports the line", async () => {
+    db.close();
+    expect((await postEvent(abriu(), { "user-agent": CHROME })).status).toBe(200);
+    expect(logs).toContainEqual({ evt: "spill", kind: "event" });
+    const health = await (await fetch(`${base}/api/health`)).json();
+    expect(health).toEqual({ ok: true, db: "error" });
+
+    await wire();
+    expect(await db.importSpill(dir)).toMatchObject({ events: 1, files: 1 });
+    expect(db.exportEvents()).toMatchObject([{ type: "opened", class: "human", nome: "Teste" }]);
   });
 });
