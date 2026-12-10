@@ -6,6 +6,7 @@
 import type { PersonFieldKey, ProcessFieldKey, ProcessosCopy } from "./copy/types";
 import { cleanRef } from "./referral";
 import { whatsappHref } from "./whatsapp";
+import { WH_CODE } from "./wahub-link";
 
 /** The address in the page's last line ("Dúvidas?"). */
 export const CONTACT_EMAIL = "contato@amiticia.com.br";
@@ -315,8 +316,6 @@ export interface EventPayload {
   /** WaHub's tracked-link code (`?wh=`, 8 letters and digits): who it was sent to. */
   wh: string;
 }
-
-const WH_CODE = /^[0-9A-Za-z]{8}$/;
 
 /** The link's `?nome=` and `?empresa=` as the form pre-fills them, its `?ref=` as the form posts it, and how it was sent. */
 export const buildEvent = (tipo: EventTipo, search: string): EventPayload => {
