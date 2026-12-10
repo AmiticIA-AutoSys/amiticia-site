@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { __resetAnalyticsForTests } from "../../analytics";
 import { routerFuture } from "../../router-future";
 import { brCopy } from "../../copy/br";
 import { SiteRoutes } from "../../routes";
@@ -851,5 +852,60 @@ describe("the page: the open and start events", () => {
     await screen.findByRole("heading", { name: /Recebido, Maria/ });
     expect(posted(fetchMock)).toEqual(POSTED);
     expect(document.cookie).toBe("");
+  });
+});
+
+describe("the page: Umami events", () => {
+  beforeEach(__resetAnalyticsForTests);
+
+  const recordEvents = () => {
+    const track = vi.fn();
+    vi.stubGlobal("umami", { track, identify: vi.fn() });
+    return () => track.mock.calls.filter(([event]) => typeof event === "string");
+  };
+
+  it.each([1, 2])("tracks the first edit once and reports only the process count (%i) on success", async (count) => {
+    const events = recordEvents();
+    mockFetch(answer(200, { ok: true }));
+    renderPage();
+    expect(events()).toEqual([]);
+
+    type("nome", "Maria Souza");
+    type("empresa", "Construtora Alfa");
+    expect(events()).toEqual([["processos-start", {}]]);
+
+    type("contato", "(31) 98888-7777");
+    type("p1-nome", "orçamento de obra");
+    if (count === 2) type("p2-nome", "programação de entregas");
+    press();
+    await screen.findByRole("heading", { name: /Recebido, Maria/ });
+    expect(events()).toEqual([["processos-start", {}], ["processos-submit", { processos: count }]]);
+    expect(JSON.stringify(events())).not.toContain("Maria");
+  });
+
+  it.each([
+    ["502", answer(502, { ok: false, error: "delivery" })],
+    ["network", new TypeError("Failed to fetch")],
+  ] as const)("reports only the failure reason when offering WhatsApp (%s)", async (reason, response) => {
+    const events = recordEvents();
+    mockFetch(response);
+    renderPage();
+    fillAll();
+    press();
+
+    await screen.findByRole("link", { name: /Enviar pelo WhatsApp/ });
+    expect(events()).toEqual([["processos-start", {}], ["processos-submit-failed", { reason }]]);
+    expect(JSON.stringify(events())).not.toContain("Maria");
+  });
+
+  it("does not report a fallback when the receiver marks a field to correct", async () => {
+    const events = recordEvents();
+    mockFetch(answer(400, { ok: false, error: "contato" }));
+    renderPage();
+    fillAll();
+    press();
+
+    await waitFor(() => expect(input("contato")).toHaveAttribute("aria-invalid", "true"));
+    expect(events()).toEqual([["processos-start", {}]]);
   });
 });

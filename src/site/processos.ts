@@ -221,10 +221,10 @@ export const firstInvalid = (errors: Record<string, unknown>): string | undefine
 export type SendResult =
   | { kind: "ok" }
   /** 400: `field` is the input the receiver named, or null when it named none we have. */
-  | { kind: "invalid"; field: string | null }
-  | { kind: "tooMany" }
+  | { kind: "invalid"; field: string | null; reason: "400" }
+  | { kind: "tooMany"; reason: "429" }
   /** 502, any other status, no network, a page that is not the receiver, or no answer in time. */
-  | { kind: "unavailable" };
+  | { kind: "unavailable"; reason: string };
 
 const receiverField: Record<string, ProcessFieldKey> = {
   nome: "nome",
@@ -280,18 +280,18 @@ export const sendProcessos = async (
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
-    if (res.status === 429) return { kind: "tooMany" };
+    if (res.status === 429) return { kind: "tooMany", reason: "429" };
     const body: unknown = await res.json().catch(() => null);
     if (res.status === 400) {
       const error = (body as { error?: unknown } | null)?.error;
       // "body" (unreadable JSON, wrong content type, too big) and "ref" are not something the visitor typed.
-      if (error === "body" || error === "ref") return { kind: "unavailable" };
-      return { kind: "invalid", field: invalidFieldFor(error) };
+      if (error === "body" || error === "ref") return { kind: "unavailable", reason: "400" };
+      return { kind: "invalid", field: invalidFieldFor(error), reason: "400" };
     }
     if (res.status === 200 && (body as { ok?: unknown } | null)?.ok === true) return { kind: "ok" };
-    return { kind: "unavailable" };
+    return { kind: "unavailable", reason: String(res.status) };
   } catch {
-    return { kind: "unavailable" };
+    return { kind: "unavailable", reason: "network" };
   } finally {
     clearTimeout(timer);
   }

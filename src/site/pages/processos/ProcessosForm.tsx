@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { CircleCheck, LoaderCircle } from "lucide-react";
+import { trackEvent } from "../../analytics";
 import type { ProcessosCopy } from "../../copy/types";
 import { markets } from "../../markets";
 import { Section } from "../../layout/primitives";
@@ -110,6 +111,7 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
     if (!started.current) {
       started.current = true;
       sendEvent(buildEvent("comecou", window.location.search));
+      trackEvent("processos-start", {});
     }
     setValues(next);
     save(next);
@@ -153,6 +155,7 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
     const payload = buildPayload(values, ref, honeypot.current?.value ?? "");
     const result = await sendProcessos(payload);
     if (result.kind === "ok") {
+      trackEvent("processos-submit", { processos: payload.processos.length });
       forget();
       setSent({ nome: payload.nome.split(/\s+/)[0], processes: payload.processos.map((p) => p.nome || copy.message.noName) });
       setValues(emptyValues());
@@ -163,6 +166,7 @@ export const ProcessosForm = ({ copy }: { copy: ProcessosCopy["form"] }) => {
     if (result.kind === "invalid" && result.field) {
       markInvalid({ [result.field]: copy.errors[errorKeyFor(result.field, channel)] });
     } else {
+      trackEvent("processos-submit-failed", { reason: result.reason });
       setNotice(result.kind === "tooMany" ? "tooMany" : result.kind === "invalid" ? "generic" : "unavailable");
       // The button was disabled while sending, so the keyboard focus fell off the page: put it back.
       requestAnimationFrame(() => sendButton.current?.focus());
