@@ -5,7 +5,8 @@ import { parseArgs } from "node:util";
 import { extraPagePath, homePath, markets, productPath } from "../../src/site/markets.ts";
 
 export const DEFAULT_PORT = 4395;
-export const PAGES = ["home", "wahub", "processos"];
+export const PAGES = ["home", "wahub", "processos", "privacidade"];
+const EXTRA = ["processos", "privacidade"];
 /** Phone and desktop widths from the PR evidence rule; both shot at deviceScaleFactor 2. */
 export const DEVICES = {
   phone: { width: 390, height: 844 },
@@ -17,12 +18,12 @@ export const marketIds = () =>
     .filter((m) => m.live)
     .map((m) => m.id);
 
-/** The path of a page in a market: "/" or "/it" for the home, "/wahub" or "/it/wahub" for a product, "/processos" for an extra page. */
+/** The path of a page in a market: "/" or "/it" for the home, "/wahub" or "/it/wahub" for a product, "/processos" or "/privacidade" for an extra page. */
 export const pagePath = (market, page) =>
-  page === "home" ? homePath(market) : page === "processos" ? extraPagePath(market, page) : productPath(market, page);
+  page === "home" ? homePath(market) : EXTRA.includes(page) ? extraPagePath(market, page) : productPath(market, page);
 
-/** An extra page (the form) has a market's shots only where that market serves it; every other page is in every market. */
-const marketHasPage = (market, page) => page !== "processos" || markets[market].pages.includes(page);
+/** An extra page (the form, the privacy note) has a market's shots only where that market serves it; every other page is in every market. */
+const marketHasPage = (market, page) => !EXTRA.includes(page) || markets[market].pages.includes(page);
 
 const choices = { market: marketIds(), page: PAGES, device: Object.keys(DEVICES) };
 

@@ -4,5 +4,6 @@ import { home } from "./home";
 import { wahub } from "./wahub";
 import { unavailable } from "./unavailable";
 import { processos } from "./processos";
+import { privacidade } from "./privacidade";
 
-export const brCopy: MarketCopy = { common, home, wahub, unavailable, processos };
+export const brCopy: MarketCopy = { common, home, wahub, unavailable, processos, privacidade };
