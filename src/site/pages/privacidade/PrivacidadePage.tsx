@@ -7,7 +7,7 @@ import { linkClass, withLinks } from "../processos/links";
 
 /**
  * The privacy page (Brazil): one column of plain text, numbered sections, no decoration below the
- * title, so it reads like a note and not like a pitch. A section with `pending` shows a FALTA notice.
+ * title, so it reads like a note and not like a pitch.
  */
 export const PrivacidadePage = () => {
   const { market, copy } = useSitePage();
@@ -69,15 +69,6 @@ export const PrivacidadePage = () => {
                     <li key={item}>{withLinks(item, links)}</li>
                   ))}
                 </ul>
-              )}
-              {s.pending && (
-                <p
-                  role="note"
-                  data-pending=""
-                  className="mt-4 rounded-xl border border-red-500/70 bg-red-500/10 px-4 py-3 text-[15px] font-semibold text-red-300"
-                >
-                  FALTA: {s.pending}
-                </p>
               )}
             </section>
           ))}

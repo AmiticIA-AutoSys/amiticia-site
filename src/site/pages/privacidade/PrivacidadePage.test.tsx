@@ -48,14 +48,10 @@ describe("/privacidade", () => {
     expect(screen.getByRole("link", { name: "formulário de processos" })).toHaveAttribute("href", "/processos");
   });
 
-  it("shows a FALTA notice while the controller's legal identification is undecided", () => {
+  it("names the controller as WaHub's privacy policy does, with no FALTA left", () => {
     renderPage();
-    const note = within(screen.getByRole("region", { name: /Quem responde/ })).getByRole("note");
-    expect(note).toHaveTextContent(/^FALTA: identificação legal do controlador/);
-  });
-
-  it("never shows a CNPJ (business rule for the site's public text)", () => {
-    renderPage();
-    expect(document.body.textContent).not.toMatch(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/);
+    const contato = screen.getByRole("region", { name: /Quem responde/ });
+    expect(contato).toHaveTextContent("T. O. M. Ferreira, CNPJ 21.030.320/0001-64");
+    expect(within(contato).queryByRole("note")).toBeNull();
   });
 });

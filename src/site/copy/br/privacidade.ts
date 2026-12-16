@@ -4,10 +4,7 @@ import type { PrivacidadeCopy } from "../types";
  * The privacy page, linked from the footer of our cold e-mails and WhatsApp messages.
  * Legal basis and rights follow LGPD (Lei 13.709/2018) arts. 7, 9, 10, 18 and 19, and the ANPD guide
  * "Legítimo Interesse" (Feb 2024); the missing encarregado follows Res. CD/ANPD 2/2022, art. 11.
- * `pending`: the controller's legal identification waits on the product owner. LGPD art. 9, III and IV
- * (Lei 13.709/2018, checked 2026-12-16) require the notice to identify the controller and give its contact;
- * the controller is the MEI that issues our invoices, and this site's text rule says no CNPJ, city or
- * person's name. Do not publish while the FALTA notice is on the page.
+ * The controller is named as in WaHub's privacy policy: the one exception to the site's no-CNPJ rule (product owner, 16/12/2026).
  */
 export const privacidade: PrivacidadeCopy = {
   meta: {
@@ -96,10 +93,9 @@ export const privacidade: PrivacidadeCopy = {
       id: "contato",
       title: "Quem responde e como falar conosco",
       paragraphs: [
-        "Quem responde pelos seus dados (o controlador, na LGPD) é a AmiticIA. Escreva para {email}: respondemos em até 15 dias. Como empresa de pequeno porte, não temos encarregado (DPO) nomeado (Resolução ANPD nº 2/2022); este e-mail é o canal para qualquer assunto sobre seus dados.",
+        "Quem responde pelos seus dados (o controlador, na LGPD) é a empresa que emite as notas fiscais da AmiticIA: T. O. M. Ferreira, CNPJ 21.030.320/0001-64. Escreva para {email}: respondemos em até 15 dias. Como empresa de pequeno porte, não temos encarregado (DPO) nomeado (Resolução ANPD nº 2/2022); este e-mail é o canal para qualquer assunto sobre seus dados.",
         "Se não ficar satisfeito com a nossa resposta, você pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD), em {anpd}.",
       ],
-      pending: "identificação legal do controlador (razão social e CNPJ), a decidir antes de publicar",
     },
   ],
 };

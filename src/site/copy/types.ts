@@ -394,8 +394,6 @@ export interface ProcessosCopy {
 /**
  * The privacy page (Brazil): what we keep about the people we contact, why, for how long, and how to leave.
  * In paragraphs and list items, `{email}` becomes a mailto link to contato@ and `{processos}` a link to the form page and `{anpd}` a link to the ANPD's site.
- * `pending` marks a fact not settled yet (the controller's legal identification): it renders as a visible
- * FALTA notice, so the page cannot go out looking finished while it is there.
  */
 export interface PrivacidadeCopy {
   meta: MetaCopy;
@@ -411,8 +409,6 @@ export interface PrivacidadeCopy {
     title: string;
     paragraphs: string[];
     items?: string[];
-    /** Set while a fact this section must state is still undecided. */
-    pending?: string;
   }>;
 }
 
