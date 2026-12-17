@@ -44,7 +44,7 @@ test.describe("the suite reaches both hostnames", () => {
 test.describe("amiticia.com.br", () => {
   test.skip(({ isMobile }) => !isMobile, "headers are viewport-independent: run once");
 
-  for (const path of ["/", "/wahub", "/wahub/", "/processos", "/processos/"]) {
+  for (const path of ["/", "/wahub", "/wahub/", "/processos", "/processos/", "/privacidade"]) {
     test(`${path} answers 200 without a redirect`, async ({ request }) => {
       const res = await getAs(request, BR_HOST, path, { maxRedirects: 0 });
       expect(res.status()).toBe(200);
@@ -103,6 +103,7 @@ test.describe("amiticia.cc", () => {
     ["/wahub", `${BR}/wahub`],
     ["/processos", `${BR}/processos`],
     ["/processos/", `${BR}/processos/`],
+    ["/privacidade", `${BR}/privacidade`],
     // The retired product page lands on a home, never a 404 and never a loop (/it answers 200 above).
     ["/patricia", `${BR}/`],
     ["/patricia/", `${BR}/`],

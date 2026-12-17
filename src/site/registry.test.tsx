@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { alternateMarkets, extraPagePath, homePath, liveMarkets, markets, productPath } from "./markets";
 import { productsFor } from "./products";
 import { metaFor, prerenderFile, prerenderPaths, siteRoutes } from "./routes";
+import { copyFor } from "./copy";
 import { LanguageSwitcher } from "./layout/LanguageSwitcher";
 
 describe("market and product registry", () => {
@@ -40,7 +41,7 @@ describe("market and product registry", () => {
   });
 
   it("prerenders each live market's home, its product pages and the extra pages it lists", () => {
-    expect(prerenderPaths).toEqual(["/", "/wahub", "/processos", "/it", "/it/wahub"]);
+    expect(prerenderPaths).toEqual(["/", "/wahub", "/processos", "/privacidade", "/it", "/it/wahub"]);
   });
 
   it("writes each page to dist/<market>/<path within the market>/index.html, never over the SPA shell", () => {
@@ -48,6 +49,7 @@ describe("market and product registry", () => {
       "br/index.html",
       "br/wahub/index.html",
       "br/processos/index.html",
+      "br/privacidade/index.html",
       "it/index.html",
       "it/wahub/index.html",
     ]);
@@ -57,10 +59,11 @@ describe("market and product registry", () => {
   it("leaves the market pages indexable", () => {
     expect(metaFor("/it/wahub")?.noindex).toBeFalsy();
     expect(metaFor("/processos")?.noindex).toBeFalsy();
+    expect(metaFor("/privacidade")?.noindex).toBeFalsy();
   });
 
   it("gives the form page to Brazil only: Italy has no route, no copy and no meta for it", () => {
-    expect(markets.br.pages).toEqual(["processos"]);
+    expect(markets.br.pages).toContain("processos");
     expect(markets.it.pages).toEqual([]);
     expect(extraPagePath("br", "processos")).toBe("/processos");
     expect(siteRoutes.filter((r) => r.page === "processos").map((r) => `${r.market} ${r.path}`)).toEqual(["br /processos"]);
@@ -70,6 +73,19 @@ describe("market and product registry", () => {
       origin: "https://amiticia.com.br",
       ogImage: "/og/br-processos.jpg",
     });
+  });
+
+  it("gives the privacy page to Brazil only, sharing the home's image, and links it from the Brazilian footer", () => {
+    expect(markets.br.pages).toEqual(["processos", "privacidade"]);
+    expect(siteRoutes.filter((r) => r.page === "privacidade").map((r) => `${r.market} ${r.path}`)).toEqual(["br /privacidade"]);
+    expect(metaFor("/it/privacidade")).toBeUndefined();
+    expect(metaFor("/privacidade")).toMatchObject({
+      title: "AmiticIA - Privacidade",
+      origin: "https://amiticia.com.br",
+      ogImage: "/og/br-home.jpg",
+    });
+    expect(copyFor("br").common.footer.links).toContainEqual({ label: "Privacidade", to: "/privacidade" });
+    expect(copyFor("it").privacidade).toBeUndefined();
   });
 });
 

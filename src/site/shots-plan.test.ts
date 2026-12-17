@@ -8,7 +8,7 @@ describe("npm run shots: arguments", () => {
   it("captures every market, page and device when nothing narrows it", () => {
     expect(all).toEqual({
       market: ["br", "it"],
-      page: ["home", "wahub", "processos"],
+      page: ["home", "wahub", "processos", "privacidade"],
       device: ["phone", "desktop"],
       dryRun: false,
     });
@@ -31,8 +31,8 @@ describe("npm run shots: plan", () => {
   const plan = shotPlan(all);
 
   it("loads each page once per market and device, giving a top and a full-page image", () => {
-    // Brazil has three pages, Italy two: the form page is Brazilian only.
-    expect(plan).toHaveLength(10);
+    // Brazil has four pages, Italy two: the form and privacy pages are Brazilian only.
+    expect(plan).toHaveLength(12);
     expect(shotPlan(parseShotArgs(["--market", "br", "--page", "home"])).map((t) => t.files)).toEqual([
       { top: "br-home-phone-top.png", full: "br-home-phone-full.png" },
       { top: "br-home-desktop-top.png", full: "br-home-desktop-full.png" },

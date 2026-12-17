@@ -32,6 +32,7 @@ export const common: CommonCopy = {
     links: [
       { label: "WaHub", to: "/wahub" },
       { label: "Saiu no DOU", to: "https://saiunodou.com.br", external: true },
+      { label: "Privacidade", to: "/privacidade" },
     ],
     loginLabel: "Entrar no WaHub",
     copyright: "© 2026 AmiticIA",

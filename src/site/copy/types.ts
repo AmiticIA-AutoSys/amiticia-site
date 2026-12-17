@@ -2,7 +2,7 @@
  * Typed shape of the copy of one market. Each page has its own file per market
  * (copy/<market>/<page>.ts) so page work never collides; this file is the contract.
  */
-export type PageId = "home" | "wahub" | "processos" | "unavailable";
+export type PageId = "home" | "wahub" | "processos" | "privacidade" | "unavailable";
 
 export interface MetaCopy {
   title: string;
@@ -391,6 +391,27 @@ export interface ProcessosCopy {
   questions: { text: string; whatsappLabel: string };
 }
 
+/**
+ * The privacy page (Brazil): what we keep about the people we contact, why, for how long, and how to leave.
+ * In paragraphs and list items, `{email}` becomes a mailto link to contato@ and `{processos}` a link to the form page and `{anpd}` a link to the ANPD's site.
+ */
+export interface PrivacidadeCopy {
+  meta: MetaCopy;
+  whatsappMessage: string;
+  /** null: no mobile sticky bar on this page. */
+  stickyCta: string | null;
+  eyebrow: string;
+  title: string;
+  lead: string;
+  updated: string;
+  sections: Array<{
+    id: string;
+    title: string;
+    paragraphs: string[];
+    items?: string[];
+  }>;
+}
+
 export interface MarketCopy {
   common: CommonCopy;
   home: HomeCopy | ConsultingHomeCopy;
@@ -398,4 +419,6 @@ export interface MarketCopy {
   unavailable: UnavailableCopy;
   /** Set only in a market with the page (see `Market.pages`). */
   processos?: ProcessosCopy;
+  /** Set only in a market with the page (see `Market.pages`). */
+  privacidade?: PrivacidadeCopy;
 }

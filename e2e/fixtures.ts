@@ -70,6 +70,17 @@ export const brPages: MarketPage[] = [
     h1: "Antes da conversa: escolha dois processos",
     message: "Olá! Estou na página dos dois processos e tenho uma dúvida.",
   },
+  {
+    host: BR_HOST,
+    origin: "https://amiticia.com.br",
+    path: "/privacidade",
+    url: brUrl("/privacidade"),
+    lang: "pt-BR",
+    number: BR_NUMBER,
+    title: "AmiticIA - Privacidade",
+    h1: "Seus dados com a AmiticIA",
+    message: "Olá! Tenho uma pergunta sobre os meus dados.",
+  },
 ];
 
 export const itPages: MarketPage[] = [

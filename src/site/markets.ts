@@ -6,8 +6,8 @@
 export type MarketId = "br" | "it" | "en";
 
 /** A page a market may have besides its home and its products. */
-export type ExtraPage = "processos";
-export const extraPages: readonly ExtraPage[] = ["processos"];
+export type ExtraPage = "processos" | "privacidade";
+export const extraPages: readonly ExtraPage[] = ["processos", "privacidade"];
 
 export interface Market {
   id: MarketId;
@@ -38,7 +38,7 @@ export const markets: Record<MarketId, Market> = {
     label: "Português",
     // Use the registered WhatsApp ID (12 digits); the 13-digit form relies on normalisation that was not verified for this number (2026-11-11).
     whatsappNumber: "553198121645",
-    pages: ["processos"],
+    pages: ["processos", "privacidade"],
     live: true,
   },
   it: {

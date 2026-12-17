@@ -11,6 +11,7 @@ import { SiteLayout } from "./layout/SiteLayout";
 import { HomePage } from "./pages/home/HomePage";
 import { WahubPage } from "./pages/wahub/WahubPage";
 import { ProcessosPage } from "./pages/processos/ProcessosPage";
+import { PrivacidadePage } from "./pages/privacidade/PrivacidadePage";
 import { UnavailablePage } from "./pages/unavailable/UnavailablePage";
 
 export interface SiteRoute {
@@ -25,6 +26,7 @@ const pageComponents: Record<Exclude<PageId, "unavailable">, ComponentType> = {
   home: HomePage,
   wahub: WahubPage,
   processos: ProcessosPage,
+  privacidade: PrivacidadePage,
 };
 
 const metaOf = (market: MarketId, page: PageId, path: string, product?: ProductId): PageMeta => {
