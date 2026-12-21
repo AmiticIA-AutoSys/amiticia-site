@@ -6,6 +6,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import analyticsConfig from "./analytics-config.mjs";
 
 const root = process.cwd();
 const dist = path.join(root, "dist");
@@ -34,10 +35,13 @@ if (!font) fail("latin Plus Jakarta Sans woff2 not found in dist/assets");
 const noindex = process.env.SITE_NOINDEX === "1";
 
 const escapeAttr = (v) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-const { UMAMI_SCRIPT_URL, UMAMI_WEBSITE_ID } = process.env;
+const scriptUrl = process.env.UMAMI_SCRIPT_URL ?? analyticsConfig.scriptUrl;
+const websiteId = process.env.UMAMI_WEBSITE_ID ?? analyticsConfig.websiteId;
+const domains = "amiticia.com.br,www.amiticia.com.br,amiticia.cc,www.amiticia.cc";
+// Named events and identify also use Umami's default URL and referrer. Pageviews supply their own UTM allowlist.
 const umami =
-  UMAMI_SCRIPT_URL && UMAMI_WEBSITE_ID
-    ? `<script id="umami-script" defer src="${escapeAttr(UMAMI_SCRIPT_URL)}" data-website-id="${escapeAttr(UMAMI_WEBSITE_ID)}" data-auto-track="false"></script>`
+  scriptUrl && websiteId
+    ? `<script id="umami-script" defer src="${escapeAttr(scriptUrl)}" data-website-id="${escapeAttr(websiteId)}" data-auto-track="false" data-domains="${domains}" data-exclude-search="true" data-exclude-hash="true"></script>`
     : "";
 
 for (const route of siteRoutes) {

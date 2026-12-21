@@ -309,39 +309,39 @@ describe("sending", () => {
   });
 
   it("answers 400 with the field the receiver named", async () => {
-    expect(await sendProcessos(payload, reply(400, { ok: false, error: "contato" }))).toEqual({ kind: "invalid", field: "contato" });
-    expect(await sendProcessos(payload, reply(400, { ok: false, error: "website" }))).toEqual({ kind: "invalid", field: null });
-    expect(await sendProcessos(payload, reply(400, "<html>"))).toEqual({ kind: "invalid", field: null });
+    expect(await sendProcessos(payload, reply(400, { ok: false, error: "contato" }))).toEqual({ kind: "invalid", field: "contato", reason: "400" });
+    expect(await sendProcessos(payload, reply(400, { ok: false, error: "website" }))).toEqual({ kind: "invalid", field: null, reason: "400" });
+    expect(await sendProcessos(payload, reply(400, "<html>"))).toEqual({ kind: "invalid", field: null, reason: "400" });
   });
 
   it("answers a 400 for the body or the ref as unavailable: nothing the visitor typed is to blame", async () => {
-    expect(await sendProcessos(payload, reply(400, { ok: false, error: "body" }))).toEqual({ kind: "unavailable" });
-    expect(await sendProcessos(payload, reply(400, { ok: false, error: "ref" }))).toEqual({ kind: "unavailable" });
+    expect(await sendProcessos(payload, reply(400, { ok: false, error: "body" }))).toEqual({ kind: "unavailable", reason: "400" });
+    expect(await sendProcessos(payload, reply(400, { ok: false, error: "ref" }))).toEqual({ kind: "unavailable", reason: "400" });
   });
 
   it("answers a 400 for a process by position with that process's input", async () => {
-    expect(await sendProcessos(payload, reply(400, { ok: false, error: "processos.1.nome" }))).toEqual({ kind: "invalid", field: "p2-nome" });
+    expect(await sendProcessos(payload, reply(400, { ok: false, error: "processos.1.nome" }))).toEqual({ kind: "invalid", field: "p2-nome", reason: "400" });
   });
 
   it("answers 429 as too many", async () => {
-    expect(await sendProcessos(payload, reply(429, { ok: false }))).toEqual({ kind: "tooMany" });
+    expect(await sendProcessos(payload, reply(429, { ok: false }))).toEqual({ kind: "tooMany", reason: "429" });
   });
 
   it("answers 502, any other status and a refused connection as unavailable", async () => {
-    expect(await sendProcessos(payload, reply(502, { ok: false }))).toEqual({ kind: "unavailable" });
-    expect(await sendProcessos(payload, reply(500, ""))).toEqual({ kind: "unavailable" });
-    expect(await sendProcessos(payload, vi.fn().mockRejectedValue(new TypeError("Failed to fetch")))).toEqual({ kind: "unavailable" });
+    expect(await sendProcessos(payload, reply(502, { ok: false }))).toEqual({ kind: "unavailable", reason: "502" });
+    expect(await sendProcessos(payload, reply(500, ""))).toEqual({ kind: "unavailable", reason: "500" });
+    expect(await sendProcessos(payload, vi.fn().mockRejectedValue(new TypeError("Failed to fetch")))).toEqual({ kind: "unavailable", reason: "network" });
   });
 
   it("never takes a 200 that is not the receiver's ok for a send", async () => {
-    expect(await sendProcessos(payload, reply(200, "<!doctype html><title>site</title>"))).toEqual({ kind: "unavailable" });
-    expect(await sendProcessos(payload, reply(200, { ok: false }))).toEqual({ kind: "unavailable" });
-    expect(await sendProcessos(payload, reply(200, { ok: "true" }))).toEqual({ kind: "unavailable" });
+    expect(await sendProcessos(payload, reply(200, "<!doctype html><title>site</title>"))).toEqual({ kind: "unavailable", reason: "200" });
+    expect(await sendProcessos(payload, reply(200, { ok: false }))).toEqual({ kind: "unavailable", reason: "200" });
+    expect(await sendProcessos(payload, reply(200, { ok: "true" }))).toEqual({ kind: "unavailable", reason: "200" });
   });
 
   it("gives up when nothing answers in time", async () => {
     const hang = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_, reject) => init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))));
-    expect(await sendProcessos(payload, hang as unknown as typeof fetch, 10)).toEqual({ kind: "unavailable" });
+    expect(await sendProcessos(payload, hang as unknown as typeof fetch, 10)).toEqual({ kind: "unavailable", reason: "network" });
   });
 });
 

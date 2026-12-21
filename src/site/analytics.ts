@@ -1,6 +1,6 @@
 /**
  * Cookieless analytics through Umami (self-hosted). The script tag is injected by the
- * prerender only when UMAMI_SCRIPT_URL and UMAMI_WEBSITE_ID are set, with
+ * prerender only when the script URL and website ID are configured, with
  * data-auto-track="false", so every pageview and event goes through here.
  *
  * Calls made before the script has loaded are queued and flushed on its `load` event
@@ -8,11 +8,13 @@
  */
 import type { MarketId } from "./markets";
 import type { PageId } from "./copy/types";
+import { WH_CODE } from "./wahub-link";
 
 type UmamiPayload = Record<string, unknown>;
 
 export interface Umami {
   track: (eventOrBuilder?: string | ((props: UmamiPayload) => UmamiPayload), data?: UmamiPayload) => void;
+  identify: (id: string) => void;
 }
 
 declare global {
@@ -31,10 +33,13 @@ export interface WhatsAppClick {
 
 export const SCRIPT_ID = "umami-script";
 const MAX_QUEUE = 50;
+const CAMPAIGN_PARAMS = new Set(["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"]);
+const WHATSAPP_HOSTS = new Set(["wa.me", "api.whatsapp.com"]);
 
 type Call = (umami: Umami) => void;
 let queue: Call[] = [];
 let listening: HTMLElement | null = null;
+let pageTrackingStarted = false;
 
 const currentUmami = (): Umami | undefined =>
   typeof window !== "undefined" && typeof window.umami?.track === "function" ? window.umami : undefined;
@@ -68,18 +73,46 @@ const send = (call: Call) => {
   else listenForScript();
 };
 
+export const trackEvent = (name: string, data: Record<string, string | number>): void => {
+  send((umami) => umami.track(name, data));
+};
+
+const trackOutboundClick = ({ target }: MouseEvent): void => {
+  if (!(target instanceof Element)) return;
+  const link = target.closest<HTMLAnchorElement>("a[href]");
+  if (!link || (link.protocol !== "https:" && link.protocol !== "http:")) return;
+  if (link.host === window.location.host || WHATSAPP_HOSTS.has(link.hostname)) return;
+  trackEvent("outbound-click", { host: link.host, page: window.location.pathname });
+};
+
 export const trackPageview = (): void => {
   if (typeof window === "undefined") return;
-  const url = window.location.pathname + window.location.search;
+  const params = new URLSearchParams(window.location.search);
+  if (!pageTrackingStarted) {
+    pageTrackingStarted = true;
+    document.addEventListener("click", trackOutboundClick);
+    const code = params.get("wh") ?? "";
+    if (WH_CODE.test(code)) send((umami) => umami.identify(code));
+  }
+
+  const campaign = new URLSearchParams();
+  for (const [key, value] of params) {
+    if (CAMPAIGN_PARAMS.has(key)) campaign.append(key, value);
+  }
+  const query = campaign.toString();
+  const url = window.location.pathname + (query ? `?${query}` : "");
+  const referrer = document.referrer.split(/[?#]/, 1)[0];
   const title = document.title;
-  send((umami) => umami.track((props) => ({ ...props, url, title })));
+  send((umami) => umami.track((props) => ({ ...props, url, referrer, title })));
 };
 
 export const trackWhatsAppClick = ({ market, page, placement }: WhatsAppClick): void => {
-  send((umami) => umami.track("whatsapp-click", { market, page, placement }));
+  trackEvent("whatsapp-click", { market, page, placement });
 };
 
 export const __resetAnalyticsForTests = (): void => {
   queue = [];
   listening = null;
+  pageTrackingStarted = false;
+  document.removeEventListener("click", trackOutboundClick);
 };
