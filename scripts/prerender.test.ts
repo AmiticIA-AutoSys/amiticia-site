@@ -39,9 +39,16 @@ const prerender = (config?: { scriptUrl: string; websiteId: string }, overrides:
 };
 
 describe("prerendered Umami script", () => {
-  it("omits the tag with the empty committed config or a single value", () => {
-    expect(prerender()).not.toContain('id="umami-script"');
+  it("renders our Umami server and this site's id from the committed config", () => {
+    const tag = prerender().match(/<script id="umami-script"[^>]*>/)?.[0] ?? "";
+    expect(tag).toContain('src="https://visitas.amiticia.cc/v.js"');
+    expect(tag).toContain('data-website-id="493f826f-ac21-4056-8f02-e43e02ae5d43"');
+  });
+
+  it("omits the tag when either value is empty", () => {
+    expect(prerender({ scriptUrl: "", websiteId: "" })).not.toContain('id="umami-script"');
     expect(prerender({ scriptUrl: "https://analytics.example/test.js", websiteId: "" })).not.toContain('id="umami-script"');
+    expect(prerender({ scriptUrl: "", websiteId: "test-site" })).not.toContain('id="umami-script"');
   });
 
   it("uses the committed values with domain and privacy settings when both are filled", () => {
