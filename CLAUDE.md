@@ -38,6 +38,7 @@ Traefik on the Hostinger VPS.
 - **Styling**: Tailwind CSS 3.4 + shadcn-ui (Radix, `src/components/ui/`: don't hand-edit) + `motion`
 - **Font**: Plus Jakarta Sans Variable, self-hosted (`@fontsource-variable`), v2 pages only
 - **Tests**: vitest + Testing Library (jsdom); Playwright + axe against the real Docker image
+- **Analytics**: our Umami (`visitas.amiticia.cc`), on by `scripts/analytics-config.mjs`; page views carry the path and `utm_*` only
 - **Package manager**: npm (`package-lock.json` is the source of truth, matching the Docker build)
 
 ## Scripts

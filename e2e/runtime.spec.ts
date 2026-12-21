@@ -23,6 +23,9 @@ test.describe("with JavaScript", () => {
       // The image has only nginx; in production Traefik sends /api/ to the receiver. /processos reports its
       // visit there, so give that call an answer instead of nginx's 405, which the console would list.
       await page.route("**/api/processos/evento", (route) => route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' }));
+      // The live Umami tracker is never loaded in tests (playwright.config.ts); answer it with an empty script
+      // so its failed load is not counted as a console error of the page.
+      await page.route("https://visitas.amiticia.cc/**", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
 
       await page.goto(p.url, { waitUntil: "networkidle" });
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(p.h1);

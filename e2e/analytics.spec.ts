@@ -11,12 +11,15 @@ declare global {
   }
 }
 
-test("the Docker image serves all market pages without an Umami script", async ({ request, isMobile }) => {
+test("the Docker image serves every market page with our Umami tag", async ({ request, isMobile }) => {
   test.skip(!isMobile, "HTML is viewport-independent");
   for (const { host, path } of sitePages) {
     const response = await getAs(request, host, path, { maxRedirects: 0 });
     expect(response.status()).toBe(200);
-    expect(await response.text()).not.toContain('id="umami-script"');
+    const html = await response.text();
+    expect(html).toContain('id="umami-script"');
+    expect(html).toContain('src="https://visitas.amiticia.cc/v.js"');
+    expect(html).toContain('data-website-id="493f826f-ac21-4056-8f02-e43e02ae5d43"');
   }
 });
 
@@ -43,7 +46,7 @@ test("identifies a WaHub visit, removes lead details from the pageview and track
   await page.goto(brUrl("/processos?nome=Ana&empresa=Acme&wh=AB12CD34"), {
     referer: brUrl("/?nome=Ana&empresa=Acme"),
   });
-  await expect(page.locator("#umami-script")).toHaveCount(0);
+  await expect(page.locator("#umami-script")).toHaveCount(1);
   const calls = () => page.evaluate(() => window.analyticsCalls);
   await expect.poll(calls).toEqual([
     { identify: "AB12CD34" },

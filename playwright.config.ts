@@ -14,6 +14,8 @@ if (!baseURL) throw new Error("E2E_BASE_URL is not set — run `npm run e2e`");
 const { port } = new URL(baseURL);
 const hostRules = ["amiticia.com.br", "www.amiticia.com.br", "amiticia.cc", "www.amiticia.cc"]
   .map((h) => `MAP ${h} 127.0.0.1:${port}`)
+  // The live Umami server never sees a test: its tracker fails to load, as when it is down.
+  .concat("MAP visitas.amiticia.cc ~NOTFOUND")
   .join(", ");
 
 export default defineConfig({
