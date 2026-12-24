@@ -16,8 +16,8 @@ npm run start
 
 ### Deploying
 
-Push to `main`: GitHub Actions builds the image and deploys it to the VPS from
-`deploy/docker-compose.yaml`. Details and the manual fallback are in `CLAUDE.md` → Deployment.
+A push to `main` deploys nothing. Production is deployed by hand on the app host from
+`deploy/docker-compose.yaml`: see `CLAUDE.md` → Deployment.
 
 ## What technologies are used for this project?
 
