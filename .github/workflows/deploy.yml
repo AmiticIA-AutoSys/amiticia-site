@@ -1,4 +1,6 @@
-name: Build and Deploy
+# Builds the amd64 image and pushes it to ghcr. It deploys nowhere: production is deployed
+# by hand on the app host (CLAUDE.md, Deployment).
+name: Build image
 
 on:
   push:
@@ -6,7 +8,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-${{ github.ref }}
+  group: build-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -54,24 +56,3 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-  deploy:
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy to Hostinger
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_KEY }}
-          script: |
-            set -e
-            # The VPS deploys from a checkout of this repo (standards/deployment.md).
-            # Pull it first so compose changes ship together with the image.
-            cd /opt/amiticia/amiticia-site
-            git pull --ff-only
-            cd deploy
-            docker compose pull
-            docker compose up -d
-            docker image prune -f
