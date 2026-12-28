@@ -5,7 +5,7 @@ This file provides guidance to Claude Code when working with this repository.
 ## What This Is
 
 Marketing website for **amiticia.com.br** (Brazil) and **amiticia.cc** (Italy): a Vite + React SPA served by nginx in Docker, behind
-Traefik on the Hostinger VPS.
+Traefik on the app host (`ssh oracle`, arm64).
 
 - **Two domains, one image.** Each market owns a domain (registry: `src/site/markets.ts`, `origin` and
   `basePath`). **Brazil = `amiticia.com.br`, no prefix**: `/`, `/wahub`, `/processos` (the pre-meeting
@@ -85,7 +85,7 @@ e2e/                 Playwright specs
 scripts/             prerender, e2e-preview, shots/ + shots.sh (PR screenshots), og/ (share images), preview-* (VPS preview stack), processos-leads.mjs (`npm run leads`), backfill-processos-opens.mjs (one-off)
 deploy/              production compose: the VPS checkout deploys from here
 deploy/preview/      throwaway preview stack (quick tunnel, noindex): see Preview stack
-.github/workflows/   deploy.yml: build → ghcr.io → SSH deploy (push to main only)
+.github/workflows/   deploy.yml: builds the amd64 image → ghcr.io; deploys nowhere
 ```
 
 ## API (`/api/`)
@@ -188,13 +188,21 @@ Run them at the merge/release boundary, not in the commit gate. ⚠️ Probe `am
 
 ## Deployment
 
-- **Production.** Push to `main` → GitHub Actions builds `ghcr.io/amiticia-autosys/amiticia-site`
-  (`:latest` and `:sha-<short>`) → SSH deploy: `git pull --ff-only` in
-  `/opt/amiticia/amiticia-site`, then `docker compose pull && up -d` from its `deploy/`
-  (`standards/deployment.md`). The compose has `pull_policy: always`: **any push to `main` ships.**
-  The image name is written in both the workflow and the compose file: change them together.
-  Builds from before the 2026-10-13 rename stay at `ghcr.io/eusoubrasileiro/amitic-ai-core`, for
-  rollback only.
+- **Production** is deployed by hand on the app host, only on Andre's word: **a push to `main` ships nothing.**
+  The image is built there (arm64) and tagged `latest`. Always pass `--pull never`: the compose has
+  `pull_policy: always`, and ghcr's `latest` is amd64.
+  ```bash
+  ssh oracle
+  cd /opt/amiticia/amiticia-site && sudo git pull --ff-only
+  I=ghcr.io/amiticia-autosys/amiticia-site; S=$(sudo git rev-parse --short=7 HEAD)
+  sudo docker build -t $I:arm64-$S . && sudo docker tag $I:arm64-$S $I:latest
+  cd deploy && sudo docker compose up -d --no-deps --pull never amiticia
+  ```
+- **Rollback**: tag the previous `arm64-<sha>` image on the host as `latest`, then run the same
+  `docker compose up`.
+- **CI** (`.github/workflows/deploy.yml`) only builds the amd64 image and pushes it to ghcr (`:latest`,
+  `:sha-<short>`). The image name is written in both the workflow and the compose file: change them together.
+  Builds from before the 2026-10-13 rename stay at `ghcr.io/eusoubrasileiro/amitic-ai-core`.
 - **API container** (`ssh oracle`; images are built on the host, so every compose command takes `--pull never`):
   ```bash
   # once: where the receiver keeps leads.db, owned by the image's `node` user (uid 1000)
@@ -210,31 +218,21 @@ Run them at the merge/release boundary, not in the commit gate. ⚠️ Probe `am
   curl -s https://amiticia.com.br/api/health
   curl -s -X POST https://amiticia.com.br/api/processos -H 'content-type: application/json' -d '{"nome":"x"}'
   ```
-  Rollback: `sudo docker compose stop api` (the page falls back to WhatsApp). A site image change still ships the old way
-  (build on the host, tag `latest`, `up -d --pull never`).
+  Rollback: `sudo docker compose stop api` (the page falls back to WhatsApp).
 - **Traefik** (`deploy/docker-compose.yaml`): the `amiticia` and `amiticia-redirect` routers carry both
   domains (and `www`); the BasicAuth `amiticia-k` router stays on `amiticia.cc` only. DNS and the
   Cloudflare rules for `.com.br` are switched by hand after a deploy.
 - **Caching** (`nginx.conf`): HTML is never cached, because it names the hashed bundles. Other
   files from `public/` are cached for an hour, and `/assets/` is immutable for a year.
-- **Manual deploy** (escape hatch):
-  ```bash
-  ssh hostinger
-  cd /opt/amiticia/amiticia-site && git pull --ff-only
-  cd deploy && docker compose pull && docker compose up -d
-  ```
-- **Rollback**: pin `image:` to `:sha-<short>` in `deploy/docker-compose.yaml`, then
-  `docker compose up -d`. Commit the pin, or the next deploy undoes it.
 - **`/k` BasicAuth** comes from `deploy/.env` on the VPS (`AMITICIA_K_BASICAUTH`, chmod 600), never
   from git: this repo is **public**. Regenerate with
   `htpasswd -nbB andre '<password>' | sed -e 's/\$/\$\$/g'`.
-- Required GitHub secrets: `SSH_HOST` (Hostinger IP), `SSH_USER` (`root`), `SSH_KEY` (deploy key).
-  `GITHUB_TOKEN` handles the ghcr.io push.
+- CI needs no secrets of its own: `GITHUB_TOKEN` handles the ghcr.io push.
 
 ### Preview stack (phones see a branch before it merges)
 
 The preview stack is a throwaway copy of the site for phones, started on demand. It runs on the
-second app host (`ssh oracle`, arm64; set `PREVIEW_HOST` to use another), isolated from production:
+app host (`ssh oracle`, arm64; set `PREVIEW_HOST` to use another), isolated from production:
 
 - **Where:** compose project `amiticia-site-preview` in `/opt/amiticia/amiticia-site-preview`, a
   checkout of this repo at the branch being previewed. Its files are in `deploy/preview/`.
@@ -269,7 +267,7 @@ Tear down with
 - **Renamed 2026-10-13** from `eusoubrasileiro/amitic-ai-core` to `AmiticIA-AutoSys/amiticia-site`.
   GitHub redirects the old URL; creating any repo at the old name would break that redirect.
 - **Public repo, free CI.** Public repos run Actions for free; private ones draw on the org's
-  limited minutes. Make this repo private and the deploy pipeline starts costing.
+  limited minutes. Make this repo private and the image build starts costing.
 - **`vite.config.ts` `preview.allowedHosts`** only matters for `npm run preview`; production is nginx.
 - **Never commit** `mcp-logs.txt`, `wa-logs.txt`, or the working docs listed in `.git/info/exclude`.
 

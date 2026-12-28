@@ -1,7 +1,4 @@
-# Deploys from this repo: /opt/amiticia/amiticia-site/deploy/ on the Hostinger VPS.
-#
-# Moved here 2026-08-31. It previously lived at /root/amiticia-site/amiticia-site.yml
-# — outside any repo, one copy, on one disk.
+# Deploys from this repo: /opt/amiticia/amiticia-site/deploy/ on the app host (arm64).
 #
 # THIS REPOSITORY IS PUBLIC. The /k BasicAuth credential is therefore NOT inline
 # here: it comes from deploy/.env (gitignored, chmod 600) via
@@ -14,7 +11,8 @@
 # of the directory this file sits in.
 #
 ### Remember: docker compose version (non-swarm)
-### Use (from this directory): `docker compose pull && docker compose up -d`
+### Use: CLAUDE.md, Deployment. Images are built on the host: always `up -d --pull never`,
+### never `docker compose pull` (ghcr's `latest` is amd64).
 
 name: amiticia-site
 
